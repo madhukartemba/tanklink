@@ -712,8 +712,8 @@ void releaseNotesTests() {
     test('parses a read and encodes the same bytes back', () {
       final read = [
         0x05, // enabled, button sounds in quiet hours
-        0xff, 0x0b, // events: all but phone
-        0, 2, 0, 5, 3, 4, 2, 3, 8, 7, 1, 0, // sounds per event
+        0xff, 0x1b, // events: all but phone
+        0, 2, 0, 5, 3, 4, 2, 3, 8, 7, 1, 0, 6, // sounds per event
         22, 0, 7, 30, // quiet 22:00-07:30
       ];
       expect(read.length, BuzzerConfig.len);
@@ -723,6 +723,11 @@ void releaseNotesTests() {
       expect(b.quietButton, isTrue);
       expect(b.on(TankLinkUuids.buzzEventPowerUp), isTrue);
       expect(b.on(TankLinkUuids.buzzEventPhone), isFalse);
+      expect(b.on(TankLinkUuids.buzzEventTankSwitch), isTrue);
+      expect(
+        b.soundFor(TankLinkUuids.buzzEventTankSwitch),
+        TankLinkUuids.buzzSoundFalling,
+      );
       expect(
         b.soundFor(TankLinkUuids.buzzEventAlert),
         TankLinkUuids.buzzSoundAlarm,

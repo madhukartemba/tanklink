@@ -145,7 +145,7 @@ static void on_double_tap(void)
     if (pump_update_in_progress() || pump_pair_pairing_active()) {
         return;
     }
-    pump_buzz(pump_control_next_tank() ? PUMP_BUZZ_BUTTON : PUMP_BUZZ_DENIED);
+    pump_buzz(pump_control_next_tank() ? PUMP_BUZZ_TANK_SWITCH : PUMP_BUZZ_DENIED);
 }
 
 /* Runs schedules, auto-fill and auto-off: watched, so a hang here restarts

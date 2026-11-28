@@ -53,7 +53,7 @@ Holding the button with the pump off grows a blue light from the center. At 1 s 
 
 ### Selecting a tank from the button (not an error code)
 
-With the pump off and two or more tanks, a short **tap** (under 0.4 s) shows which tank is selected. A **double tap** (a second tap within 0.4 s) selects the next tank, wrapping around, beeps once and shows it the same way.
+With the pump off and two or more tanks, a short **tap** (under 0.4 s) shows which tank is selected. A **double tap** (a second tap within 0.4 s) selects the next tank, wrapping around, beeps once (Buzzer → Tank switched in the app) and shows it the same way.
 
 - **Zones:** the strip is split into one zone per tank, with a dark LED between zones. Tanks 1–4 are **white** and the strip is split by how many of them there are (2 tanks: halves, 3: thirds, 4 or more: quarters). Tanks 5–8 are **violet**, split by how many tanks there are past 4. The other zones glow faintly.
 - **Pulses:** the selected zone pulses once per its place in its group, half a second apart. Tank 6 is two violet pulses in the second zone. The zone then stays lit for about a second.

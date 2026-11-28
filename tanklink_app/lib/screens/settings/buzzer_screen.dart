@@ -50,6 +50,11 @@ const _groups = [
         'Start refused',
         'The pump can\'t start: tank full, not added to a phone, an update',
       ),
+      (
+        TankLinkUuids.buzzEventTankSwitch,
+        'Tank switched',
+        'A double tap on the button picks the next tank',
+      ),
     ],
   ),
   (
@@ -384,7 +389,7 @@ class _QuietHours extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: const Text('Button still sounds'),
             subtitle: const Text(
-              'Someone at the pump hears the button and "start refused"',
+              'Someone at the pump hears the button, "start refused" and tank switches',
             ),
             value: b.quietButton,
             onChanged: Haptics.toggle(

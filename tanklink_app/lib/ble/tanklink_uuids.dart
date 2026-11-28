@@ -271,7 +271,8 @@ class TankLinkUuids {
   static const buzzEventPairing = 9;
   static const buzzEventPhone = 10;
   static const buzzEventPowerUp = 11;
-  static const buzzEventCount = 12;
+  static const buzzEventTankSwitch = 12;
+  static const buzzEventCount = 13;
 
   /// Buzzer sounds (buzzer.h). An active buzzer: timing only.
   static const buzzSoundClick = 0;

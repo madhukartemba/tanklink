@@ -30,6 +30,7 @@ typedef enum {
     PUMP_BUZZ_PAIRING = 9,    /* a pairing window opened, or a phone or tank paired */
     PUMP_BUZZ_PHONE = 10,     /* a phone signed in */
     PUMP_BUZZ_POWER_UP = 11,  /* the pump started up */
+    PUMP_BUZZ_TANK_SWITCH = 12, /* a double tap on the button selected the next tank */
     PUMP_BUZZ_EVENT_COUNT
 } pump_buzz_event_t;
 
