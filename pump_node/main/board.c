@@ -25,12 +25,19 @@
 static board_button_cb_t s_start_cb;
 static board_button_cb_t s_stop_cb;
 static board_button_cb_t s_armed_cb;
+static board_button_cb_t s_tap_cb;
+static board_button_cb_t s_double_tap_cb;
 static board_long_press_cb_t s_long_cb;
 static board_long_press_cb_t s_factory_cb;
 static bool s_pump_on;
 static status_led_mode_t s_mode_before_hold = STATUS_LED_IDLE;
 
 #if CONFIG_PUMP_ENABLE_BUTTON
+
+/* A tap is a press shorter than this; two taps with a gap shorter than
+ * TAP_GAP_MS are a double tap. */
+#define TAP_MAX_MS 400
+#define TAP_GAP_MS 400
 
 typedef enum {
     BTN_IDLE = 0,
@@ -52,7 +59,8 @@ static void enter_hold_progress(uint32_t fill_ms)
 {
     const status_led_mode_t cur = status_led_get_mode();
     if (cur != STATUS_LED_HOLD_PROGRESS) {
-        s_mode_before_hold = cur;
+        /* The tank display times out on its own; don't bring it back. */
+        s_mode_before_hold = (cur == STATUS_LED_TANK_SELECT) ? STATUS_LED_IDLE : cur;
         status_led_set_mode(STATUS_LED_HOLD_PROGRESS);
     }
     status_led_hold_fill(fill_ms);
@@ -72,6 +80,7 @@ static void leave_hold_progress_if_needed(void)
  *   Pump running → press = OFF immediately (safety: fastest action).
  *   Pump off     → hold ≥ ACTION_HOLD_MS, then release = ON.
  *                  (Center LED fills over ACTION_HOLD_MS.)
+ *                  tap = show the selected tank; double tap = next tank.
  *   Any state    → keep holding to PAIRING_HOLD_MS = BLE pairing (no ON fired),
  *                  then FACTORY_RESET_EXTRA_MS more (red) = factory reset.
  */
@@ -91,6 +100,8 @@ static void button_task(void *arg)
     bool pair_fired = false;
     bool factory_fired = false;
     TickType_t hold_start = 0;
+    bool tap_pending = false; /* the last press was a tap; another soon is a double tap */
+    TickType_t tap_end = 0;
 
     while (1) {
         const bool pressed = gpio_is_pressed(CONFIG_PUMP_BUTTON_GPIO);
@@ -122,7 +133,20 @@ static void button_task(void *arg)
             const uint32_t held_ms = (now - hold_start) * portTICK_PERIOD_MS;
 
             if (!pressed) {
-                if (armed_on && !pair_fired && !stopped_on_press) {
+                const bool tap = !stopped_on_press && !armed_on && !pair_fired &&
+                                 held_ms < TAP_MAX_MS;
+                if (tap) {
+                    const bool second =
+                        tap_pending && (hold_start - tap_end) * portTICK_PERIOD_MS < TAP_GAP_MS;
+                    tap_pending = !second;
+                    tap_end = now;
+                    ESP_LOGI(TAG, "Button %s", second ? "double tap → next tank" : "tap");
+                    board_button_cb_t cb = second ? s_double_tap_cb : s_tap_cb;
+                    if (cb) {
+                        cb(); /* may show the tank on the LED */
+                    }
+                    leave_hold_progress_if_needed();
+                } else if (armed_on && !pair_fired && !stopped_on_press) {
                     ESP_LOGI(TAG, "Button held %u ms + release → ON", (unsigned)held_ms);
                     /* Start while the bloom is still up, so it fades straight
                      * into the running light (no standby glow in between). */
@@ -132,6 +156,9 @@ static void button_task(void *arg)
                     leave_hold_progress_if_needed();
                 } else if (!factory_fired) {
                     leave_hold_progress_if_needed();
+                }
+                if (!tap) {
+                    tap_pending = false;
                 }
                 state = BTN_IDLE;
                 break;
@@ -208,7 +235,8 @@ esp_err_t board_init(void)
         return ESP_ERR_NO_MEM;
     }
     ESP_LOGI(TAG,
-             "Button GPIO %d (running: press → OFF; off: hold %d ms + release → ON; "
+             "Button GPIO %d (running: press → OFF; off: hold %d ms + release → ON, "
+             "double tap → next tank; "
              "hold %d ms → BLE, +%d ms → factory reset)",
              CONFIG_PUMP_BUTTON_GPIO,
              CONFIG_PUMP_ACTION_HOLD_MS, CONFIG_PUMP_PAIRING_HOLD_MS,
@@ -249,6 +277,16 @@ void board_set_stop_callback(board_button_cb_t cb)
 void board_set_start_armed_callback(board_button_cb_t cb)
 {
     s_armed_cb = cb;
+}
+
+void board_set_tap_callback(board_button_cb_t cb)
+{
+    s_tap_cb = cb;
+}
+
+void board_set_double_tap_callback(board_button_cb_t cb)
+{
+    s_double_tap_cb = cb;
 }
 
 void board_set_long_press_callback(board_long_press_cb_t cb)

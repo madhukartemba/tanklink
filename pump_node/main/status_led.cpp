@@ -62,6 +62,11 @@ extern "C" void status_led_show_error(uint8_t code)
 {
     (void)code;
 }
+extern "C" void status_led_show_tank(uint8_t count, uint8_t nth)
+{
+    (void)count;
+    (void)nth;
+}
 
 #else
 
@@ -73,6 +78,10 @@ extern "C" void status_led_show_error(uint8_t code)
 #define FRAME_MS 20
 /* Hold bloom after release: full to empty. */
 #define HOLD_SHRINK_MS 450.0f
+/* Tank display: one pulse every TANK_PULSE_S, then the zone stays lit for
+ * TANK_HOLD_S. */
+#define TANK_PULSE_S 0.50f
+#define TANK_HOLD_S 1.20f
 
 using pixelengine::Color;
 using pixelengine::Layout;
@@ -93,6 +102,10 @@ volatile bool s_activity_pulse_req = false;
 volatile uint8_t s_error_code = 1;
 volatile uint8_t s_pending_error = 0;
 volatile status_led_mode_t s_mode_before_error = STATUS_LED_IDLE;
+/* Tank display: set by status_led_show_tank, a new gen redraws it. */
+volatile uint8_t s_tank_count = 1;
+volatile uint8_t s_tank_nth = 0;
+volatile uint32_t s_tank_gen = 0;
 static constexpr uint32_t kHoldBlue = Color::rgb(40, 120, 255);
 static constexpr uint32_t kHoldGreen = Color::rgb(30, 220, 70);
 static constexpr uint32_t kHoldRed = Color::rgb(220, 40, 40);
@@ -108,6 +121,8 @@ float s_bri = 0.70f;
 static constexpr uint32_t kStandbyNotFull = Color::rgb(220, 225, 235);
 static constexpr uint32_t kStandbyFull = Color::rgb(0, 200, 170);
 static constexpr uint32_t kConnectPulse = Color::rgb(70, 150, 255);
+/* Tanks 5-8 on the tank display (1-4 use the standby white). */
+static constexpr uint32_t kTankSecond = Color::rgb(170, 60, 255);
 
 static float clamp01(float v)
 {
@@ -422,6 +437,79 @@ class CenterIdleGlow final : public pixelengine::Animation {
     bool activity_active_ = false;
 };
 
+/**
+ * Selected tank, readable through a diffuser: the strip is split into zones,
+ * one per tank of the group (tanks 1-4 white, tanks 5-8 violet, each group
+ * divided by how many tanks it has). The selected zone pulses once per its
+ * place in the group, then stays lit a moment; the other zones glow faintly.
+ */
+class TankSelect final : public pixelengine::Animation {
+   public:
+    TankSelect(size_t led_count, uint8_t zones, uint8_t zone, uint32_t color)
+        : zones_(zones < 1 ? 1 : zones), zone_(zone), color_(color)
+    {
+        led_count_ = led_count;
+        layout_ = Layout::Linear;
+        buffer_.assign(led_count_, 0);
+        t0_ = now_sec();
+    }
+
+    bool finished() const
+    {
+        return now_sec() - t0_ >= pulses() * TANK_PULSE_S + TANK_HOLD_S;
+    }
+
+    void update() override
+    {
+        if (led_count_ == 0) {
+            return;
+        }
+        const float t = now_sec() - t0_;
+        const float pulse_end = pulses() * TANK_PULSE_S;
+        float lit;
+        if (t < pulse_end) {
+            /* Quick rise, short hold, fall, dark: easy to count. */
+            const float u = std::fmod(t, TANK_PULSE_S);
+            if (u < 0.06f) {
+                lit = smoother01(u / 0.06f);
+            } else if (u < 0.18f) {
+                lit = 1.0f;
+            } else {
+                lit = 1.0f - smoother01((u - 0.18f) / 0.10f);
+            }
+        } else {
+            lit = 0.65f * smoother01((t - pulse_end) / 0.15f);
+        }
+        const float n = static_cast<float>(led_count_);
+        const float w = n / static_cast<float>(zones_); /* LEDs per zone */
+        for (size_t i = 0; i < led_count_; ++i) {
+            const float x0 = static_cast<float>(i);
+            const int z = static_cast<int>((x0 + 0.5f) / w);
+            /* An LED a zone boundary falls on stays dark: the divider. */
+            bool gap = false;
+            for (int k = 1; k < zones_; ++k) {
+                const float edge = static_cast<float>(k) * w;
+                if (edge > x0 && edge < x0 + 1.0f) {
+                    gap = true;
+                }
+            }
+            float bri = 0.0f;
+            if (!gap) {
+                bri = (z == zone_) ? 0.05f + 0.85f * lit : 0.05f;
+            }
+            buffer_[i] = scale_bri(color_, bri);
+        }
+    }
+
+   private:
+    int pulses() const { return zone_ + 1; }
+
+    int zones_;
+    int zone_;
+    uint32_t color_;
+    float t0_ = 0.0f;
+};
+
 /** Traveling soft wave — pump-on (punchy blue). */
 class SoftWave final : public pixelengine::Animation {
    public:
@@ -645,6 +733,7 @@ class SoftBreathe final : public pixelengine::Animation {
 
 BootLoading *s_boot = nullptr;
 ErrorBlink *s_error = nullptr;
+TankSelect *s_tank = nullptr;
 bool s_boot_hold = true;
 status_led_mode_t s_applied = static_cast<status_led_mode_t>(-1);
 static uint32_t s_ota_color = Color::rgb(0, 200, 220);
@@ -693,7 +782,8 @@ void apply_mode(status_led_mode_t mode)
          * empty frame then matches the glow) and blends to the hold colour.
          * A bloom still fading from the last press keeps its colour. */
         if (s_hold_pct < 1.0f) {
-            const uint32_t from = (s_applied == STATUS_LED_IDLE)
+            const uint32_t from = (s_applied == STATUS_LED_IDLE ||
+                                   s_applied == STATUS_LED_TANK_SELECT)
                                       ? (s_tank_full ? kStandbyFull : kStandbyNotFull)
                                       : s_hold_color_target;
             s_hold_rgb[0] = Color::r(from);
@@ -715,6 +805,19 @@ void apply_mode(status_led_mode_t mode)
         s_px.setAnimationImmediate(std::make_unique<pixelengine::SolidColor>(
             kN, Color::scale(Color::Red, std::max(0.35f, s_bri))));
         break;
+    case STATUS_LED_TANK_SELECT: {
+        /* Tanks 1-4 white, 5-8 violet; each group split by its own size. */
+        const uint8_t count = s_tank_count;
+        const uint8_t nth = s_tank_nth < count ? s_tank_nth : 0;
+        const bool second = nth >= 4;
+        const uint8_t zones = second ? count - 4 : std::min<uint8_t>(count, 4);
+        /* Immediate: no crossfade blurring the first pulse. */
+        auto tank = std::make_unique<TankSelect>(kN, zones, nth % 4,
+                                                 second ? kTankSecond : kStandbyNotFull);
+        s_tank = tank.get();
+        s_px.setAnimationImmediate(std::move(tank));
+        break;
+    }
     case STATUS_LED_ERROR: {
         auto err = std::make_unique<ErrorBlink>(kN, s_error_code);
         s_error = err.get();
@@ -732,6 +835,7 @@ void anim_task(void *arg)
 {
     (void)arg;
     status_led_mode_t last = static_cast<status_led_mode_t>(-1);
+    uint32_t tank_gen = 0;
     bool boot_started = false;
     /* Fixed frame period: a plain delay after the work drifted, and the
      * engine's own frame gate then dropped every other frame now and then. */
@@ -760,10 +864,16 @@ void anim_task(void *arg)
             }
         } else {
             const status_led_mode_t mode = s_mode;
-            if (mode != last) {
+            if (mode != last || (mode == STATUS_LED_TANK_SELECT && tank_gen != s_tank_gen)) {
                 s_error = nullptr;
+                s_tank = nullptr;
+                tank_gen = s_tank_gen;
                 apply_mode(mode);
                 last = mode;
+            }
+            if (s_mode == STATUS_LED_TANK_SELECT && s_tank && s_tank->finished()) {
+                s_tank = nullptr;
+                s_mode = STATUS_LED_IDLE;
             }
             if (mode == STATUS_LED_ERROR && s_error && s_error->finished()) {
                 s_error = nullptr;
@@ -906,6 +1016,19 @@ extern "C" void status_led_notify_ble_connect(void)
 extern "C" void status_led_notify_activity(void)
 {
     s_activity_pulse_req = true;
+}
+
+extern "C" void status_led_show_tank(uint8_t count, uint8_t nth)
+{
+    const status_led_mode_t cur = s_mode;
+    if (s_boot_hold || (cur != STATUS_LED_IDLE && cur != STATUS_LED_HOLD_PROGRESS &&
+                        cur != STATUS_LED_TANK_SELECT)) {
+        return;
+    }
+    s_tank_count = count;
+    s_tank_nth = nth;
+    s_tank_gen = s_tank_gen + 1;
+    s_mode = STATUS_LED_TANK_SELECT;
 }
 
 extern "C" void status_led_show_error(uint8_t code)

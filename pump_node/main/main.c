@@ -128,6 +128,26 @@ static void on_stop(void)
     pump_control_set_silent(false, PUMP_CAUSE_BUTTON);
 }
 
+/* Pump off, one short tap: show which tank is selected (with two or more). */
+static void on_tap(void)
+{
+    if (pump_update_in_progress() || pump_pair_pairing_active() || pump_tanks_count() < 2) {
+        return;
+    }
+    pump_control_show_tank();
+}
+
+/* Pump off, double tap: select the next tank. Refused with one tank or once
+ * the pump runs (a schedule may have started it between the taps). */
+static void on_double_tap(void)
+{
+    status_led_notify_activity();
+    if (pump_update_in_progress() || pump_pair_pairing_active()) {
+        return;
+    }
+    pump_buzz(pump_control_next_tank() ? PUMP_BUZZ_BUTTON : PUMP_BUZZ_DENIED);
+}
+
 /* Runs schedules, auto-fill and auto-off: watched, so a hang here restarts
  * the pump (relays idle, Stop pulsed) instead of leaving a motor unattended. */
 static void pair_poll_task(void *arg)
@@ -401,6 +421,8 @@ void app_main(void)
     board_set_start_callback(on_start);
     board_set_start_armed_callback(on_start_armed);
     board_set_stop_callback(on_stop);
+    board_set_tap_callback(on_tap);
+    board_set_double_tap_callback(on_double_tap);
     if (lora_link_init() != ESP_OK) {
         ESP_LOGW(TAG, "LoRa init failed — tank link offline");
         pump_control_set_error(PUMP_ERR_LORA_MISSING);

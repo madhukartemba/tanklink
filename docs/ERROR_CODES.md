@@ -51,6 +51,16 @@ Same flash pattern as the tank: **N short red flashes**, a long pause, then the 
 
 Holding the button with the pump off grows a blue light from the center. At 1 s it beeps and turns **green** if letting go will start the pump, or **red** with a double beep if it can't (tank full, not paired, an update or a lockout); letting go on red shows the error code. During phone pairing it stays blue (letting go ends pairing).
 
+### Selecting a tank from the button (not an error code)
+
+With the pump off and two or more tanks, a short **tap** (under 0.4 s) shows which tank is selected. A **double tap** (a second tap within 0.4 s) selects the next tank, wrapping around, beeps once and shows it the same way.
+
+- **Zones:** the strip is split into one zone per tank, with a dark LED between zones. Tanks 1–4 are **white** and the strip is split by how many of them there are (2 tanks: halves, 3: thirds, 4 or more: quarters). Tanks 5–8 are **violet**, split by how many tanks there are past 4. The other zones glow faintly.
+- **Pulses:** the selected zone pulses once per its place in its group, half a second apart. Tank 6 is two violet pulses in the second zone. The zone then stays lit for about a second.
+- With one tank, or if the pump started between the taps, a double tap gives the refused double beep. Not during phone pairing or an update. Switching from the app shows the same zones, without the beep.
+
+Set the valve or lever to match: the pump only watches the selected tank's float.
+
 Hold the pump **button** for BLE pairing (~5 s, blue progress), then **keep holding** (~10 s more, red progress). On completion the strip flashes green and the pump reboots with pairing, tank bind, and settings cleared. From the app: Settings → Factory reset → type `RESET`.
 
 ## Interrupted fill (app notice, not an error code)

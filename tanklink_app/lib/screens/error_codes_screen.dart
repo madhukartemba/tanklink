@@ -106,6 +106,10 @@ const _pumpLights = [
     'One brighter pulse in the middle',
     'Something just happened: a tank sensor reported, the app sent a command, or a button was pressed.',
   ),
+  (
+    'One part of the strip pulsing, white or violet',
+    'The selected tank. White is tanks 1 to 4, violet 5 to 8; the number of pulses is its place in that group. Tap the pump button to see it, double tap to pick the next tank.',
+  ),
   ('Blue wave', 'The pump is running.'),
   (
     'Filling from the middle while you hold the button',

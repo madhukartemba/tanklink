@@ -360,11 +360,7 @@ static pump_api_err_t run_command(pump_api_session_t *s, const uint8_t *body, si
         if (len < 2) {
             return PUMP_API_ERR_LEN;
         }
-        if (pump_tanks_select(body[1], pump_control_is_on()) != ESP_OK) {
-            return PUMP_API_ERR_REFUSED;
-        }
-        notify_tank_change();
-        return PUMP_API_OK;
+        return refused_if(!pump_control_switch_tank(body[1]));
 
     case TANKLINK_CMD_TANK_RENAME:
         if (len < 3) {

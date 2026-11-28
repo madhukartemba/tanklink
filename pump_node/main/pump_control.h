@@ -39,10 +39,15 @@ uint8_t pump_control_started_by(void);
 /** Why a start would be denied right now (see pump_errors.h), or PUMP_ERR_NONE. */
 uint8_t pump_control_start_blocker(void);
 
-/** Make [slot] the selected tank before an automatic start (schedule,
- * auto-fill). False while the pump runs or if the slot is missing. Call with
- * the pump_control lock held (from the poll). */
+/** Make [slot] the selected tank (app, button, or before a schedule or
+ * auto-fill start). False while the pump runs or if the slot is missing.
+ * Shows the change on the LEDs and notifies the app. */
 bool pump_control_switch_tank(uint8_t slot);
+/** Select the next present tank, wrapping around (the button's double tap).
+ * False with one tank, while the pump runs, or if the switch fails. */
+bool pump_control_next_tank(void);
+/** Show which tank is selected on the LEDs for a moment. */
+void pump_control_show_tank(void);
 
 /** Last LED / start-denied error (see pump_errors.h). */
 uint8_t pump_control_last_error(void);

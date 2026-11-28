@@ -20,6 +20,7 @@ typedef enum {
     STATUS_LED_UPDATE_OK,     /* OTA verified — solid green */
     STATUS_LED_UPDATE_ERR,    /* OTA failed — solid red */
     STATUS_LED_ERROR,         /* numbered hard blinks (NeoPixel) */
+    STATUS_LED_TANK_SELECT,   /* selected tank: zones, counted pulses; back to standby */
 } status_led_mode_t;
 
 esp_err_t status_led_init(void);
@@ -47,6 +48,15 @@ bool status_led_get_tank_full(void);
 void status_led_notify_ble_connect(void);
 /** One soft standby pulse: something happened (tank packet, command, button). */
 void status_led_notify_activity(void);
+
+/**
+ * Show tank [nth] (0-based, of [count]): tanks 1-4 in white, 5-8 in violet,
+ * the strip split into one zone per tank of that group. The selected zone
+ * pulses once per its place in the group (tank 6 = second violet zone, two
+ * pulses), then stays lit about a second. Only from standby or a button
+ * hold; then standby.
+ */
+void status_led_show_tank(uint8_t count, uint8_t nth);
 
 /**
  * Show pump error code as long hard red blinks (N, pause, N), then restore

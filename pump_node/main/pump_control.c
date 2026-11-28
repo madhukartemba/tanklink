@@ -272,19 +272,56 @@ void pump_control_set_silent(bool on, pump_cause_t cause)
     unlock();
 }
 
+/* Position of [slot] among the present tanks (the order the LEDs show). */
+static unsigned tank_position(uint8_t slot)
+{
+    const unsigned count = pump_tanks_count();
+    for (unsigned nth = 0; nth < count; nth++) {
+        uint8_t index;
+        if (pump_tanks_slot_at(nth, &index, NULL) && index == slot) {
+            return nth;
+        }
+    }
+    return 0;
+}
+
+void pump_control_show_tank(void)
+{
+    status_led_show_tank((uint8_t)pump_tanks_count(),
+                         (uint8_t)tank_position(pump_tanks_active()));
+}
+
 bool pump_control_switch_tank(uint8_t slot)
 {
+    lock();
     if (slot == pump_tanks_active()) {
+        unlock();
         return true;
     }
     if (s_on || pump_tanks_select(slot, false) != ESP_OK) {
+        unlock();
         return false;
     }
     lora_link_on_active_changed();
+    unlock();
+    pump_control_show_tank();
     gatt_svr_notify_tanks();
     gatt_svr_notify_tank();
     gatt_svr_notify_nodes();
     return true;
+}
+
+bool pump_control_next_tank(void)
+{
+    const unsigned count = pump_tanks_count();
+    if (count < 2) {
+        return false;
+    }
+    uint8_t next;
+    if (!pump_tanks_slot_at((tank_position(pump_tanks_active()) + 1) % count, &next, NULL)) {
+        return false;
+    }
+    return pump_control_switch_tank(next);
 }
 
 /** Start a fill if a schedule is due now. Switches to its tank first. */
