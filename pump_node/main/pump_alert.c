@@ -23,8 +23,7 @@
 #define HOLD_US (3600LL * 1000000)    /* in the advertisement for an hour */
 #define TEST_HOLD_US (120LL * 1000000) /* a test only needs two minutes */
 #define BATTERY_LOW_PCT 20
-#define BATTERY_OK_PCT 30
-#define BATTERY_REPEAT_US (24LL * 3600 * 1000000)
+#define BATTERY_REPEAT_US (8LL * 3600 * 1000000)
 /* A sensor that keeps dropping in and out of range isn't news every time. */
 #define OFFLINE_COOLDOWN_US (30LL * 60 * 1000000)
 
@@ -48,9 +47,9 @@ static int s_log_n;
 static void (*s_change_cb)(void);
 static int64_t s_offline_last_us; /* 0 = never */
 
-/* Per sensor: low already raised, and when. */
+/* Per sensor: battery low already raised, and when. */
 static struct {
-    bool low;
+    bool raised;
     int64_t raised_us;
 } s_bat[PUMP_NODE_MAX];
 
@@ -156,8 +155,10 @@ void pump_alert_raise(tl_alert_type_t type, uint8_t arg)
 {
     /* Tank full and auto-off have their own sounds (pump_control). */
     if (type == TL_ALERT_POWER_CUT || type == TL_ALERT_TANK_OFFLINE ||
-        type == TL_ALERT_BATTERY_LOW || type == TL_ALERT_SENSOR_REMOVED) {
+        type == TL_ALERT_SENSOR_REMOVED) {
         pump_buzz(PUMP_BUZZ_ALERT);
+    } else if (type == TL_ALERT_BATTERY_LOW) {
+        pump_buzz(PUMP_BUZZ_BATTERY_LOW);
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (!s_have_key) {
@@ -198,13 +199,14 @@ void pump_alert_note_battery(uint8_t sensor, uint8_t pct)
     const int64_t now = esp_timer_get_time();
     bool raise = false;
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    /* At most every 8 hours per sensor, even if it recovers in between: 20 %
+     * to 30 % is only 40 mV on the charge curve, so a reading near the line
+     * (ADC noise, sun on the panel) would otherwise raise it on every packet. */
     if (pct <= BATTERY_LOW_PCT &&
-        (!s_bat[sensor].low || now - s_bat[sensor].raised_us >= BATTERY_REPEAT_US)) {
-        s_bat[sensor].low = true;
+        (!s_bat[sensor].raised || now - s_bat[sensor].raised_us >= BATTERY_REPEAT_US)) {
+        s_bat[sensor].raised = true;
         s_bat[sensor].raised_us = now;
         raise = true;
-    } else if (pct > BATTERY_OK_PCT) {
-        s_bat[sensor].low = false;
     }
     xSemaphoreGive(s_lock);
     if (raise) {

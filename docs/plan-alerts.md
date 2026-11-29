@@ -87,7 +87,7 @@ Same values in Dart (`tanklink_uuids.dart`) and `docs/PROTOCOL.md`.
 | TANK_FULL, AUTO_OFF | `set_state()` in `pump_control.c`, the `if (!on && s_on)` block where `pump_history_add()` is called. Only for those two `cause` values: app, button and system stops are the user's own action |
 | POWER_CUT | After boot, once `pump_runlog_interrupted_this_boot()` is known |
 | TANK_OFFLINE | Where the pump sets `PUMP_ERR_TANK_OFFLINE` for the selected tank. Once per offline spell, not on every poll |
-| BATTERY_LOW | Where `pump_battery_log_note()` is called. Once per sensor per pump-local day, and again only after the level has gone back above 30 % |
+| BATTERY_LOW | Where `pump_battery_log_note()` is called. At most once per sensor every 8 hours, even if the level recovers in between (20 % to 30 % is only 40 mV, so readings near the line bounce). Its beep is buzzer event 13, with its own switch |
 | TEST | A new Cmd (below) |
 
 ### 1.2 `pump_alert.c`

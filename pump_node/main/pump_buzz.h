@@ -26,11 +26,12 @@ typedef enum {
     PUMP_BUZZ_AUTO_FILL = 5,  /* auto-fill started, or stopped at the end of its allowed time */
     PUMP_BUZZ_SCHEDULE = 6,   /* a schedule started a fill */
     PUMP_BUZZ_DENIED = 7,     /* the button or the app asked for a start the pump refused */
-    PUMP_BUZZ_ALERT = 8,      /* power cut, tank offline, battery low, sensor removed */
+    PUMP_BUZZ_ALERT = 8,      /* power cut, tank offline, sensor removed */
     PUMP_BUZZ_PAIRING = 9,    /* a pairing window opened, or a phone or tank paired */
     PUMP_BUZZ_PHONE = 10,     /* a phone signed in */
     PUMP_BUZZ_POWER_UP = 11,  /* the pump started up */
     PUMP_BUZZ_TANK_SWITCH = 12, /* a double tap on the button selected the next tank */
+    PUMP_BUZZ_BATTERY_LOW = 13, /* a tank sensor's battery is low (at most every 8 hours each) */
     PUMP_BUZZ_EVENT_COUNT
 } pump_buzz_event_t;
 

@@ -157,14 +157,14 @@ Auto-off is per tank (Cmd `0xA6`, Tanks) and the float mode per sensor (Cmd `0xA
 
 ### Buzzer (read, write, notify, authed)
 
-The same 20 bytes are read, notified (when any phone changes them) and written: `flags(1) events(u16) sounds(13) quiet_start_h(1) quiet_start_m(1) quiet_end_h(1) quiet_end_m(1)`. Saved in NVS `tl_buzz/cfg`. A write of another length, or with any field out of range, is refused whole.
+The same 21 bytes are read, notified (when any phone changes them) and written: `flags(1) events(u16) sounds(14) quiet_start_h(1) quiet_start_m(1) quiet_end_h(1) quiet_end_m(1)`. Saved in NVS `tl_buzz/cfg`. A write of another length, or with any field out of range, is refused whole.
 
 - `flags`: bit 0 = buzzer on (off silences every event), bit 1 = quiet hours on, bit 2 = the button, "start refused" and "tank switched" still sound in quiet hours.
 - `events`: bit *i* = event *i* sounds. `sounds[i]` = the sound for event *i*, 0–8.
-- Events: 0 button (a press, and the 1 s mark when the pump can start), 1 started from the app, 2 stopped from the app (and by pairing, an update or unpair), 3 tank full, 4 auto-off, 5 auto-fill (it started a fill, or stopped one at the end of its allowed time), 6 a schedule started a fill, 7 start refused (from the button, or from the app; automatic starts that are refused stay quiet), 8 alerts (power cut, tank offline, battery low, sensor removed), 9 pairing (a phone or tank pairing window opened, or a phone or tank paired), 10 a phone signed in, 11 the pump started up, 12 tank switched (a double tap on the button selected the next tank).
+- Events: 0 button (a press, and the 1 s mark when the pump can start), 1 started from the app, 2 stopped from the app (and by pairing, an update or unpair), 3 tank full, 4 auto-off, 5 auto-fill (it started a fill, or stopped one at the end of its allowed time), 6 a schedule started a fill, 7 start refused (from the button, or from the app; automatic starts that are refused stay quiet), 8 alerts (power cut, tank offline, sensor removed), 9 pairing (a phone or tank pairing window opened, or a phone or tank paired), 10 a phone signed in, 11 the pump started up, 12 tank switched (a double tap on the button selected the next tank), 13 tank battery low (with the battery-low alert: at most every 8 hours per sensor).
 - Sounds (an active buzzer: only timing differs): 0 click (70 ms), 1 tick (20 ms), 2 long (280 ms), 3 double, 4 triple, 5 rising (short, short, long), 6 falling (long, short), 7 chirp (four fast ticks), 8 alarm (six beeps, about 1.5 s).
 - Quiet hours run from start to end in pump-local time (past midnight when the end is earlier); start and end must differ, even when quiet hours are off. Without a known time they don't apply.
-- Defaults: on, every event but 10, quiet hours off (22:00–07:00), button sounds in quiet hours on. Sounds: click, long, click, rising, double, triple, long, double, alarm, chirp, tick, click, click.
+- Defaults: on, every event but 10, quiet hours off (22:00–07:00), button sounds in quiet hours on. Sounds: click, long, click, rising, double, triple, long, double, alarm, chirp, tick, click, click, double.
 
 Sounds play on their own task, so nothing waits for one; at most three wait their turn and more are dropped.
 
@@ -348,7 +348,7 @@ An alert is `seq(1) type(1) arg(1)` plus a 4-byte **tag** that proves this pump 
 | 2 | A fill stopped by auto-off | fill |
 | 3 | A fill was cut short by a power cut | fill |
 | 4 | The selected tank's sensor went out of range (at most once every 30 minutes) | tank slot |
-| 5 | A sensor's battery is at or below 20 % (again after 24 hours while it stays low, and after it has been back above 30 %) | battery (below) |
+| 5 | A sensor's battery is at or below 20 % (at most every 8 hours per sensor, even if it recovers in between) | battery (below) |
 | 6 | Test alert (Cmd `0xAD`) | `0xFF` |
 | 7 | A tank sensor was removed because its tank went into pairing mode (see *Leaving a pump* below) | sensor index (0–3) |
 

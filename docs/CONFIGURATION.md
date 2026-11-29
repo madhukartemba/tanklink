@@ -109,7 +109,7 @@ Stored on the pump in NVS namespace `pump`, key `cfg`. Defaults apply after a fi
 | Auto-fill tank | none | one tank per pump, only a tank with a sensor | Auto-fill, or the home screen. `af_slot` in `tl_tanks` |
 | Auto-fill times and gap | any time, 15 min gap, no stop at the end | up to 4 windows (days, start, end), stop at the end of a window, gap 5 – 180 min | Auto-fill. `cfg` in `tl_afill` |
 | Water and power | flow not set, 750 W, price not set, ₹ | flow (L/min), power (W), price per kWh, currency | Water and power → Pump details. `usage` in `pump`, its own key, so it never resets the other settings |
-| Buzzer | on; every event but "phone connects"; quiet hours off (22:00–07:00) | master switch, 12 events each with a switch and one of 9 sounds, quiet hours | Buzzer. `cfg` in `tl_buzz` |
+| Buzzer | on; every event but "phone connects"; quiet hours off (22:00–07:00) | master switch, 14 events each with a switch and one of 9 sounds, quiet hours | Buzzer. `cfg` in `tl_buzz` |
 | LED brightness | 70 % | 1 – 100 % | Pump settings |
 | **Starter type** | **none** | none, two-button, single-phase MCB | **Starter** |
 | Relay pulse | 1000 ms | 50 – 2000 ms (two-button only) | Starter |

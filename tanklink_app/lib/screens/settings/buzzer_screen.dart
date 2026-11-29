@@ -90,7 +90,12 @@ const _groups = [
       (
         TankLinkUuids.buzzEventAlert,
         'Alerts',
-        'Power cut, tank offline, battery low, sensor removed',
+        'Power cut, tank offline, sensor removed',
+      ),
+      (
+        TankLinkUuids.buzzEventBatteryLow,
+        'Tank battery low',
+        'A tank sensor\'s battery is low. At most every 8 hours per sensor',
       ),
     ],
   ),
