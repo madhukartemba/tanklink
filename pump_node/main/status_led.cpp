@@ -105,6 +105,7 @@ volatile uint32_t s_tank_gen = 0;
 static constexpr uint32_t kHoldBlue = Color::rgb(40, 120, 255);
 static constexpr uint32_t kHoldGreen = Color::rgb(30, 220, 70);
 static constexpr uint32_t kHoldRed = Color::rgb(220, 40, 40);
+static constexpr uint32_t kHoldAmber = Color::rgb(255, 140, 0);
 volatile uint32_t s_hold_color_target = kHoldBlue;
 /* Shown hold colour, blended toward the target each frame. */
 uint32_t s_hold_color = kHoldBlue;
@@ -1003,6 +1004,9 @@ extern "C" void status_led_set_hold_color(status_led_hold_color_t color)
         break;
     case STATUS_LED_HOLD_RED:
         s_hold_color_target = kHoldRed;
+        break;
+    case STATUS_LED_HOLD_AMBER:
+        s_hold_color_target = kHoldAmber;
         break;
     case STATUS_LED_HOLD_BLUE:
     default:

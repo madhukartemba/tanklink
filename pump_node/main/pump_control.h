@@ -31,6 +31,13 @@ void pump_control_set(bool on, pump_cause_t cause);
 /** Same, without the buzzer (the caller already gave feedback). */
 void pump_control_set_silent(bool on, pump_cause_t cause);
 
+/**
+ * Start although the selected tank was full when last heard and hasn't
+ * confirmed since (PUMP_ERR_TANK_UNCONFIRMED): the person was warned and
+ * chose to. Every other start check still applies, a fresh "full" too.
+ */
+void pump_control_start_confirmed(pump_cause_t cause, bool beep);
+
 /** Seconds since the pump started, 0 when off. */
 uint32_t pump_control_run_seconds(void);
 /** Why the running fill started (pump_cause_t), PUMP_CAUSE_UNKNOWN when off. */

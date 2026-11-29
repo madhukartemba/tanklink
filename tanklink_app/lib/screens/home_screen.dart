@@ -125,7 +125,41 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _setPump(bool on) async {
     // Starting already got its feedback from the slider.
     if (!on) Haptics.play(Haptic.confirm);
-    await context.read<PumpSession>().setPump(on);
+    final session = context.read<PumpSession>();
+    if (on && session.tankWasFull) {
+      final ok = await _confirmWasFull(session);
+      if (!ok || !mounted) return;
+      await session.setPump(true, confirmed: true);
+      return;
+    }
+    await session.setPump(on);
+  }
+
+  /// The tank was full when last heard and hasn't reported since.
+  Future<bool> _confirmWasFull(PumpSession session) async {
+    Haptics.play(Haptic.warning);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tank may be full'),
+        content: Text(
+          '${session.activeTankName} was full when it last reported, and it '
+          'hasn’t reported since. Start anyway? The pump stops when the tank '
+          'reports full again, or at auto-off.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Start anyway'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   String _autoOffSuffix(PumpSession session) {

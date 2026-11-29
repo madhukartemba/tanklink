@@ -122,8 +122,14 @@ size_t gatt_payload_tank_status(uint8_t out[TANKLINK_TANK_STATUS_LEN])
     }
     out[TANKLINK_TANK_STATUS_HW_AT] = lora_link_tank_hw_rev();
     out[TANKLINK_TANK_STATUS_FAULT_AT] = lora_link_tank_fault();
-    out[TANKLINK_TANK_STATUS_PUMP_FLAGS_AT] =
-        pump_clock_lost_power_since_boot() ? TANKLINK_TANK_STATUS_CLOCK_LOST : 0;
+    uint8_t pump_flags = 0;
+    if (pump_clock_lost_power_since_boot()) {
+        pump_flags |= TANKLINK_TANK_STATUS_CLOCK_LOST;
+    }
+    if (lora_link_active_tank_unconfirmed_full()) {
+        pump_flags |= TANKLINK_TANK_STATUS_UNCONFIRMED_FULL;
+    }
+    out[TANKLINK_TANK_STATUS_PUMP_FLAGS_AT] = pump_flags;
     put_u32(&out[TANKLINK_TANK_STATUS_BOOT_ID_AT], boot_id());
     put_u16(&out[TANKLINK_TANK_STATUS_STALE_AT], lora_link_tank_stale_sec());
     return TANKLINK_TANK_STATUS_LEN;

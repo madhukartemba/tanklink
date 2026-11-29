@@ -61,6 +61,8 @@ All UUIDs are `7f1a00XX-ac01-4c8c-9b2e-74616e6b6c6e`.
 
 Minor 11: tank update interval (Cmd `0xAF`, appended to Settings, Tank and Sensors).
 
+Minor 12: "tank was full, not confirmed" (Tank pump flags bit 1, Cmd `0x01`'s confirm byte, error 11; see *Full, but not confirmed* below).
+
 Advertised names: pump `TankLink-XXXX` (last 4 hex of MAC), tank `TL-Tank-XXXX`. The tank also puts its `tank_id` in manufacturer data under company ID `0xFFFF`.
 
 **Pump advertising** (minor 2): flags, the complete name, and manufacturer data under company ID `0xFFFF` with one **state byte**: bit 0 = a phone can add it now (pairing window open), bit 1 = paired. The service UUID is in the scan response. The pump re-advertises whenever the state changes, so the app's Add pump screen shows *Ready to add* or *Not in pairing mode* without connecting, and waits for the window to open. Earlier firmware sends no manufacturer data.
@@ -104,7 +106,7 @@ Byte 0 is the opcode. Unknown opcodes and writes shorter than listed are rejecte
 
 | Opcode | Meaning | Extra bytes |
 | --- | --- | --- |
-| `0x00` / `0x01` | Pump off / on | — |
+| `0x00` / `0x01` | Pump off / on. On takes an optional `confirm(1)` = 1 (minor 12): start although the selected tank was full when last heard (Tank pump flags bit 1). Without it such a start is refused with error 11 | `[confirm(1)]` (on only) |
 | `0xA1` | Open LoRa tank-pair window (60 s default). A PAIR adds that sensor, or takes its new link key if already paired. Ignored when 4 sensors are paired | — |
 | `0xA3` | Close the LoRa tank-pair window early (the app's Cancel); the pump's light goes back to standby. Minor 3 | — |
 | `0xA2` | Unpair a sensor: deletes its tanks and their schedules. Refused while the pump fills one of its tanks. The last sensor's first tank stays, without a sensor | `sensor_id(6)` |
@@ -190,7 +192,7 @@ The sensor of the **selected** tank (the one the pump fills), plus pump-wide err
 | 1 | 1 | LoRa pairing window open |
 | 2 | 6 | tank_id (tank MAC) |
 | 8 | 3 | tank fw major, minor, patch |
-| 11 | 1 | flags: bit 0 = the selected tank is full, bit 1 = almost empty (that sensor in almost-empty mode), bits 2–3 as LoRa |
+| 11 | 1 | flags: bit 0 = the selected tank is full (on a reading sent since the pump started; a restored one is pump flags bit 1), bit 1 = almost empty (that sensor in almost-empty mode), bits 2–3 as LoRa |
 | 12 | 1 | battery % |
 | 13 | 1 | online (bound and heard within the stale window) |
 | 14 | 2 | seconds since last packet (`0xFFFF` = never). Survives a restart when the DS3231 holds the time |
@@ -205,7 +207,7 @@ The sensor of the **selected** tank (the one the pump fills), plus pump-wide err
 | 48 | 4 | how long it ran before the cut, seconds (u32, ±1 min) |
 | 52 | 1 | tank board revision (0 = not heard yet) |
 | 53 | 1 | selected tank's own fault code (see `ERROR_CODES.md`, 0 = none) |
-| 54 | 1 | pump flags: bit 0 = the pump's clock lost power since it started (coin cell flat or missing). Not cleared by setting the time; the app shows *Clock battery flat* |
+| 54 | 1 | pump flags: bit 0 = the pump's clock lost power since it started (coin cell flat or missing). Not cleared by setting the time; the app shows *Clock battery flat*. Bit 1 (minor 12) = the selected tank was full when last heard and hasn't confirmed since (see *Full, but not confirmed*) |
 | 55 | 4 | pump boot id (u32): random, new every time the pump starts. The app keeps a dismissed *Clock battery flat* banner hidden only for the boot it was dismissed on |
 | 59 | 2 | offline window (u16 seconds, minor 11): the selected sensor counts as offline after this long without a packet (see "Offline window" under LoRa) |
 
@@ -235,6 +237,15 @@ After the entries: `auto_fill_slot(1)`, the one tank that fills itself when low 
 Up to 8 slots. With no sensor paired there is exactly one slot (`sensor_index` `0xFF`), holding the name and auto-off for running without a sensor. Otherwise every slot has a sensor, each sensor has a pin-1 slot, and a pin-2 slot only in two-tank mode. A new sensor adds one slot; the first one takes over the sensorless slot.
 
 **Only the selected tank** blocks a start when full or stops a running fill. Other tanks may be full (a lever or valve picks the tank). Selecting another slot (Cmd `0xA4`) is refused while the pump runs. A schedule switches to its slot before starting.
+
+**Full, but not confirmed** (minor 12). Only a reading the sensor sent since the pump started counts as "full" (error 1, start refused for everyone). The pump also keeps the last reading saved before a restart (NVS `tl_tank/last<N>`, read even when the clock is unknown). If that reading, or the last one before the sensor went offline, was full and nothing has confirmed it since, the tank is *full, not confirmed* (Tank pump flags bit 1):
+
+- **App:** asks "Tank may be full", then sends Cmd `0x01 0x01`. A plain `0x01` is refused with error 11 (no light code).
+- **Button:** the first 1 s hold turns amber with the refused sound and doesn't start. A second hold within 10 s turns green and starts. A double tap to another tank cancels it.
+- **Schedules:** a schedule due while the selected sensor hasn't reported since the pump started, and the pump has been up less than that sensor's offline window, waits for its first packet. Then it starts or is refused on what the packet says, as usual. If no packet comes in time and the last reading was full, the schedule is skipped with error 11.
+- **Auto-fill** already acts only on readings sent since the pump started.
+
+A confirmed start still stops when the tank next reports full, or at auto-off. Error 11 clears when the selected tank reports or another tank is selected.
 
 ### Sensors (read + notify, authed)
 

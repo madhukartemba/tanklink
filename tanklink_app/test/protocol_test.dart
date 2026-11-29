@@ -268,7 +268,18 @@ void main() {
       b[TankLinkUuids.tankStatusPumpFlagsAt] =
           TankLinkUuids.tankStatusClockLost;
       expect(TankStatus.parse(b)!.clockLostPower, isTrue);
+      expect(TankStatus.parse(b)!.tankWasFull, isFalse);
       expect(TankStatus.parse(b.sublist(0, 58)), isNull);
+    });
+
+    test('reads the tank-was-full flag (byte 54, bit 1)', () {
+      final b = status();
+      expect(TankStatus.parse(b)!.tankWasFull, isFalse);
+      b[TankLinkUuids.tankStatusPumpFlagsAt] =
+          TankLinkUuids.tankStatusTankWasFull;
+      final t = TankStatus.parse(b)!;
+      expect(t.tankWasFull, isTrue);
+      expect(t.clockLostPower, isFalse);
     });
 
     test('reads the pump boot id (bytes 55-58)', () {

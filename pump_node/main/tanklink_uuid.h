@@ -83,7 +83,7 @@ extern "C" {
  * append), Pair, Auth, OtaCtrl, OtaData and OtaStatus.
  */
 #define TANKLINK_PROTO_MAJOR 1
-#define TANKLINK_PROTO_MINOR 11 /* 11: tank update interval (Cmd 0xAF, Settings, Tank, Sensors) */
+#define TANKLINK_PROTO_MINOR 12 /* 12: Tank pump_flags bit 1, Cmd On confirm byte, error 11 */
 
 /* Board revision of this build (Kconfig PUMP_HW_REV). Firmware manifests list
  * the revisions a binary fits, and the app only offers matching updates. */
@@ -132,7 +132,9 @@ extern "C" {
 
 /* Cmd opcodes (byte 0). Unknown opcodes are rejected. */
 #define TANKLINK_CMD_OFF       0x00
-#define TANKLINK_CMD_ON        0x01
+#define TANKLINK_CMD_ON        0x01 /* optional confirm(1) = 1: start although the
+                                       * last reading was full (pump_flags bit 1) */
+#define TANKLINK_CMD_ON_CONFIRM 0x01
 #define TANKLINK_CMD_TEST_BEEP 0xB1
 #define TANKLINK_CMD_TANK_PAIR 0xA1
 /* Close the tank-pair window early (minor 3): the app's Cancel. */
@@ -185,7 +187,10 @@ extern "C" {
  * pump_flags(1), then boot_id(u32), then stale_sec(u16) = 61 bytes.
  * stale_sec (minor 11): the selected sensor counts as offline after this long
  * without a packet; it follows the tank update interval. pump_flags bit 0: the pump's
- * clock lost power since it started (its coin cell is likely flat).
+ * clock lost power since it started (its coin cell is likely flat). Bit 1
+ * (minor 12): the selected tank was full when last heard and hasn't confirmed
+ * since (a restart, or its sensor went offline); a start needs Cmd On with
+ * the confirm byte.
  * boot_id: random, new every time the pump starts, so the app can tell a
  * restart (a dismissed clock warning comes back after one). Times are
  * pump-local seconds since 1970, 0 = unknown. tank_fault is the sensor's own
@@ -196,6 +201,7 @@ extern "C" {
 #define TANKLINK_TANK_STATUS_FAULT_AT 53
 #define TANKLINK_TANK_STATUS_PUMP_FLAGS_AT 54
 #define TANKLINK_TANK_STATUS_CLOCK_LOST 0x01
+#define TANKLINK_TANK_STATUS_UNCONFIRMED_FULL 0x02
 #define TANKLINK_TANK_STATUS_BOOT_ID_AT 55
 #define TANKLINK_TANK_STATUS_STALE_AT 59
 #define TANKLINK_TANK_STATUS_LEN 61

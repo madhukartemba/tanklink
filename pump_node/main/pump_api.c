@@ -233,8 +233,15 @@ static pump_api_err_t run_command(pump_api_session_t *s, const uint8_t *body, si
     status_led_notify_activity();
     switch (body[0]) {
     case TANKLINK_CMD_OFF:
+        pump_control_set(false, PUMP_CAUSE_APP);
+        return PUMP_API_OK;
+
     case TANKLINK_CMD_ON:
-        pump_control_set(body[0] == TANKLINK_CMD_ON, PUMP_CAUSE_APP);
+        if (len >= 2 && body[1] == TANKLINK_CMD_ON_CONFIRM) {
+            pump_control_start_confirmed(PUMP_CAUSE_APP, true);
+        } else {
+            pump_control_set(true, PUMP_CAUSE_APP);
+        }
         return PUMP_API_OK;
 
     case TANKLINK_CMD_RENAME_PUMP:

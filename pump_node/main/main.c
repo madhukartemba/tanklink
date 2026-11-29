@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "esp_task_wdt.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
@@ -80,6 +81,21 @@ static void maybe_exit_ble_pairing(void)
     pump_pair_exit_pairing_mode();
 }
 
+/*
+ * The selected tank was full when last heard and nothing confirms it now
+ * (pump_control: PUMP_ERR_TANK_UNCONFIRMED). The first hold warns (amber,
+ * "refused" sound) and doesn't start; a second hold within this window
+ * starts anyway.
+ */
+#define START_CONFIRM_WINDOW_US (10LL * 1000000)
+static int64_t s_confirm_until_us;
+static bool s_warned_this_hold;
+
+static bool confirm_window_open(void)
+{
+    return esp_timer_get_time() < s_confirm_until_us;
+}
+
 static void on_start(void)
 {
     status_led_notify_activity();
@@ -95,19 +111,41 @@ static void on_start(void)
         status_led_show_error(PUMP_ERR_NOT_PAIRED);
         return;
     }
+    if (s_warned_this_hold) {
+        s_warned_this_hold = false;
+        s_confirm_until_us = esp_timer_get_time() + START_CONFIRM_WINDOW_US;
+        ESP_LOGI(TAG, "Tank was full when last heard: hold again within 10 s to start");
+        return;
+    }
     /* The beep came at the 1 s mark (on_start_armed). */
-    pump_control_set_silent(true, PUMP_CAUSE_BUTTON);
+    if (confirm_window_open()) {
+        s_confirm_until_us = 0;
+        pump_control_start_confirmed(PUMP_CAUSE_BUTTON, false);
+    } else {
+        pump_control_set_silent(true, PUMP_CAUSE_BUTTON);
+    }
 }
 
 /* Held 1 s with the pump off: green and the button sound if releasing would
- * start it, red and the "start refused" sound if not. During phone pairing release only ends
- * pairing, so the bloom stays blue and that beep comes on release. */
+ * start it, red and the "start refused" sound if not. Amber and the refused
+ * sound if the tank was full when last heard: releasing doesn't start, a
+ * second hold within 10 s does (green). During phone pairing release only
+ * ends pairing, so the bloom stays blue and that beep comes on release. */
 static void on_start_armed(void)
 {
+    s_warned_this_hold = false;
     if (pump_pair_pairing_active()) {
         return;
     }
-    const bool ok = pump_pair_is_paired() && pump_control_start_blocker() == PUMP_ERR_NONE;
+    const uint8_t blocker = pump_control_start_blocker();
+    if (pump_pair_is_paired() && blocker == PUMP_ERR_TANK_UNCONFIRMED && !confirm_window_open()) {
+        s_warned_this_hold = true;
+        status_led_set_hold_color(STATUS_LED_HOLD_AMBER);
+        pump_buzz(PUMP_BUZZ_DENIED);
+        return;
+    }
+    const bool ok = pump_pair_is_paired() &&
+                    (blocker == PUMP_ERR_NONE || blocker == PUMP_ERR_TANK_UNCONFIRMED);
     status_led_set_hold_color(ok ? STATUS_LED_HOLD_GREEN : STATUS_LED_HOLD_RED);
     pump_buzz(ok ? PUMP_BUZZ_BUTTON : PUMP_BUZZ_DENIED);
 }
@@ -145,6 +183,7 @@ static void on_double_tap(void)
     if (pump_update_in_progress() || pump_pair_pairing_active()) {
         return;
     }
+    s_confirm_until_us = 0; /* a second hold confirms this tank only */
     pump_buzz(pump_control_next_tank() ? PUMP_BUZZ_TANK_SWITCH : PUMP_BUZZ_DENIED);
 }
 

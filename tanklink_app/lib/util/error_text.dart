@@ -140,6 +140,18 @@ class TankLinkErrors {
     ),
   ];
 
+  /// Start refusals that have no light code, so they are not on the
+  /// "Warnings and lights" screen.
+  static const pumpNotices = <WarnText>[
+    WarnText(
+      11,
+      'Tank may be full',
+      'The tank was full when it last reported and hasn’t reported since, so '
+          'schedules wait. Start from the app, or hold the pump button twice, '
+          'to fill anyway.',
+    ),
+  ];
+
   static WarnText? _of(List<WarnText> list, int code) {
     for (final e in list) {
       if (e.code == code) return e;
@@ -147,8 +159,10 @@ class TankLinkErrors {
     return null;
   }
 
-  static String? pumpTitle(int code) => _of(pump, code)?.name;
-  static String? pumpDetail(int code) => _of(pump, code)?.detail;
+  static String? pumpTitle(int code) =>
+      (_of(pump, code) ?? _of(pumpNotices, code))?.name;
+  static String? pumpDetail(int code) =>
+      (_of(pump, code) ?? _of(pumpNotices, code))?.detail;
   static String? tankTitle(int code) => _of(tank, code)?.name;
   static String? tankDetail(int code) => _of(tank, code)?.detail;
 }

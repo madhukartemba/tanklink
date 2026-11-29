@@ -20,6 +20,11 @@ extern "C" {
 /* Start denied because a firmware update is running. Not shown as a light
  * code: the update light is already on, and this is not a fault. */
 #define PUMP_ERR_UPDATING      10
+/* Start refused: the selected tank was full when last heard (before a
+ * restart, or before its sensor went offline) and hasn't confirmed since.
+ * The app can start anyway after asking; the button needs a second hold.
+ * Automatic starts are refused. No light code: not a fault. */
+#define PUMP_ERR_TANK_UNCONFIRMED 11
 
 #ifdef __cplusplus
 }

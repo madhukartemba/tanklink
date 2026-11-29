@@ -126,6 +126,10 @@ class PumpSession extends ChangeNotifier {
   /// The pump's clock lost power since it started (flat clock battery).
   bool clockLostPower = false;
 
+  /// The selected tank was full when last heard and hasn't confirmed since:
+  /// ask before starting, then send the confirmed start.
+  bool tankWasFull = false;
+
   /// The pump's boot id from its last Tank status (new on every start).
   int pumpBootId = 0;
 
@@ -1603,6 +1607,7 @@ class PumpSession extends ChangeNotifier {
     pumpLastError = t.pumpLastError;
     tankFault = t.tankFault;
     clockLostPower = t.clockLostPower;
+    tankWasFull = t.tankWasFull;
     pumpBootId = t.pumpBootId;
     tankHwRev = t.hwRev;
     fillInterruption = t.interruption;
@@ -2034,7 +2039,8 @@ class PumpSession extends ChangeNotifier {
     }
   }
 
-  Future<void> setPump(bool on) async {
+  /// [confirmed]: the user chose to start although [tankWasFull].
+  Future<void> setPump(bool on, {bool confirmed = false}) async {
     if (on && pumpUpdating) {
       // The pump would refuse; don't send it, and say why.
       status = 'Pump is updating. Starting is paused.';
@@ -2052,7 +2058,10 @@ class PumpSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _cmd!.write([on ? 1 : 0], withoutResponse: false);
+    await _cmd!.write([
+      on ? 1 : 0,
+      if (on && confirmed) TankLinkUuids.cmdOnConfirm,
+    ], withoutResponse: false);
     _applyPumpOn(on);
     if (on) {
       pumpLastError = TankLinkUuids.pumpErrNone;
@@ -2442,6 +2451,7 @@ class PumpSession extends ChangeNotifier {
     tankFw = '';
     tankBleToken = null;
     tankFlags = 0;
+    tankWasFull = false;
     tankBatteryPct = 0;
     _tankLastHeardAt = null;
     tankRssiDbm = null;

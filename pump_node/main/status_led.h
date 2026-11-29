@@ -29,6 +29,7 @@ typedef enum {
     STATUS_LED_HOLD_BLUE = 0, /* filling toward start / phone pairing */
     STATUS_LED_HOLD_GREEN,    /* held 1 s: release starts the pump */
     STATUS_LED_HOLD_RED,      /* held 1 s but the pump can't start; factory-reset fill */
+    STATUS_LED_HOLD_AMBER,    /* held 1 s: the tank was full when last heard; hold again to start */
 } status_led_hold_color_t;
 
 /** Hold bloom: grow from empty to full over duration_ms, timed on the LED task. */

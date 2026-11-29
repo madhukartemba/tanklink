@@ -47,9 +47,11 @@ Same flash pattern as the tank: **N short red flashes**, a long pause, then the 
 | **8** | Clock lost power | The DS3231 oscillator-stopped flag is set: its CR2032 coin cell is flat or missing. The code clears when the phone sets the time, but the pump keeps reporting "clock lost power since start" (Tank status byte 54), so the app shows a *Clock battery flat* banner until the pump next starts with a good clock. |
 | **9** | Clock chip not answering | A later read or write of the DS3231 failed. |
 
+Error **11** (*Tank may be full*) has no light code: the selected tank was full when last heard (before a restart, or before its sensor went offline) and hasn't reported since. The app asks before starting; the button needs a second hold (below); a schedule is skipped. It clears when the tank reports or another tank is selected. See `PROTOCOL.md` (*Full, but not confirmed*).
+
 ### Factory reset (not an error code)
 
-Holding the button with the pump off grows a blue light from the center. At 1 s it beeps and turns **green** if letting go will start the pump, or **red** with a double beep if it can't (tank full, not paired, an update or a lockout); letting go on red shows the error code. During phone pairing it stays blue (letting go ends pairing).
+Holding the button with the pump off grows a blue light from the center. At 1 s it beeps and turns **green** if letting go will start the pump, or **red** with a double beep if it can't (tank full, not paired, an update or a lockout); letting go on red shows the error code. It turns **amber** with the double beep when the selected tank was full when last heard but hasn't reported since: letting go doesn't start, and a second hold within 10 s turns green and starts anyway. During phone pairing it stays blue (letting go ends pairing).
 
 ### Standby colour (not an error code)
 
@@ -62,7 +64,7 @@ With the pump off, a steady dim glow in the middle shows the **selected** tank:
 | **Yellow** | Ready to fill, and the almost-empty float is down (only with Empty float on) |
 | **White** | Not known: the sensor is offline, hasn't reported since the pump started, or there is no sensor |
 
-Full uses the same test as the start check, so a full reading restored after a restart shows blue at once. Green and yellow wait for the first packet after a restart (up to one tank update interval). When the sensor goes offline the glow turns white, and code 3 flashes.
+Full uses the same test as the start check. All three colours wait for the first packet after a restart (up to one tank update interval): a reading restored from before the restart shows white, and if it was full, a start asks first (amber hold, error 11). When the sensor goes offline the glow turns white, and code 3 flashes.
 
 ### Selecting a tank from the button (not an error code)
 

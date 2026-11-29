@@ -127,6 +127,10 @@ const _pumpLights = [
     'Blue: let go to start setup. Red: keep holding to reset the pump.',
   ),
   (
+    'Amber fill after 1 second of holding, with the refused sound',
+    'The selected tank was full when it last reported and hasn\'t reported since. Letting go doesn\'t start the pump. Hold again within 10 seconds to start anyway.',
+  ),
+  (
     'Filling from one end, with a light running across',
     'A firmware update is being received. The fill shows how much has arrived.',
   ),

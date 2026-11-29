@@ -517,6 +517,7 @@ class TankStatus {
     required this.hwRev,
     required this.tankFault,
     required this.clockLostPower,
+    required this.tankWasFull,
     required this.pumpBootId,
     required this.staleSec,
   });
@@ -548,6 +549,10 @@ class TankStatus {
   /// The pump's clock chip lost power since the pump started: its coin cell
   /// is likely flat. Stays set after the phone sets the time.
   final bool clockLostPower;
+
+  /// The selected tank was full when last heard and hasn't confirmed since:
+  /// a start has to be confirmed (Cmd On with [TankLinkUuids.cmdOnConfirm]).
+  final bool tankWasFull;
 
   /// Random, new every time the pump starts: tells the app it restarted.
   final int pumpBootId;
@@ -581,6 +586,10 @@ class TankStatus {
       clockLostPower:
           b[TankLinkUuids.tankStatusPumpFlagsAt] &
               TankLinkUuids.tankStatusClockLost !=
+          0,
+      tankWasFull:
+          b[TankLinkUuids.tankStatusPumpFlagsAt] &
+              TankLinkUuids.tankStatusTankWasFull !=
           0,
       pumpBootId: _u32(b, TankLinkUuids.tankStatusBootIdAt),
       staleSec: _u16(b, TankLinkUuids.tankStatusStaleAt),

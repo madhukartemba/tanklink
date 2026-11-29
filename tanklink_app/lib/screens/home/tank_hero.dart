@@ -124,10 +124,13 @@ class TankHero extends StatelessWidget {
     }
 
     final offline = !session.tankOnline;
+    final wasFull = session.tankWasFull;
     final lowBat = session.tankBatteryLow;
     final Color accent;
     if (offline) {
       accent = scheme.error;
+    } else if (wasFull) {
+      accent = const Color(0xFFC47A2A);
     } else if (session.tankFull) {
       accent = const Color(0xFF1FA97A);
     } else if (session.tankEmpty || lowBat) {
@@ -139,6 +142,8 @@ class TankHero extends StatelessWidget {
     final String title;
     if (offline) {
       title = 'Out of range';
+    } else if (wasFull) {
+      title = 'May be full';
     } else if (session.tankFull) {
       title = 'Full';
     } else if (session.tankEmpty) {
@@ -150,8 +155,12 @@ class TankHero extends StatelessWidget {
     }
 
     final String subtitle;
-    if (offline) {
+    if (offline && wasFull) {
+      subtitle = 'Was full when last heard';
+    } else if (offline) {
       subtitle = 'No recent news from the tank';
+    } else if (wasFull) {
+      subtitle = 'Was full before the restart. Waiting for the tank';
     } else if (session.tankFull) {
       subtitle = 'Pump stays off while full';
     } else if (session.tankEmpty) {

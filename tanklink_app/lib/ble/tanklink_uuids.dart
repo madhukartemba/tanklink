@@ -208,6 +208,14 @@ class TankLinkUuids {
   static const pumpErrRtcLost = 8;
   static const pumpErrRtcComm = 9;
 
+  /// Start refused: the selected tank was full when last heard and hasn't
+  /// confirmed since. Not a light code (protocol minor 12).
+  static const pumpErrTankUnconfirmed = 11;
+
+  /// Cmd On's optional second byte: start although the last reading was
+  /// full (protocol minor 12).
+  static const cmdOnConfirm = 0x01;
+
   /// Tank sensor light codes, carried in the tank status and sensor list.
   static const tankErrNotPaired = 1;
   static const tankErrLoraMissing = 2;
@@ -226,9 +234,12 @@ class TankLinkUuids {
   /// Selected tank sensor's own light code (0 = none).
   static const tankStatusFaultAt = 53;
 
-  /// Pump-wide flags: bit 0 = the pump's clock lost power since it started.
+  /// Pump-wide flags: bit 0 = the pump's clock lost power since it started,
+  /// bit 1 = the selected tank was full when last heard and hasn't confirmed
+  /// since (a restart, or its sensor went offline).
   static const tankStatusPumpFlagsAt = 54;
   static const tankStatusClockLost = 0x01;
+  static const tankStatusTankWasFull = 0x02;
 
   /// u32, random and new every time the pump starts.
   static const tankStatusBootIdAt = 55;

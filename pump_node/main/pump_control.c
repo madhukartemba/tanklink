@@ -32,6 +32,8 @@ static int64_t s_on_since_us;
 static uint32_t s_fill_started_local;
 static uint8_t s_fill_started_by;
 static uint8_t s_last_error;
+/* A due schedule waiting for its tank's first packet after a restart, or -1. */
+static int s_held_sched = -1;
 
 /* The button task, the BLE host, the LoRa task and the poll task all switch
  * the pump. One lock keeps a start and a stop from interleaving (a fill
@@ -142,13 +144,22 @@ static void deny_start(uint8_t code, pump_cause_t cause)
         status_led_notify_activity();
         return;
     }
+    if (code == PUMP_ERR_TANK_UNCONFIRMED) {
+        /* Not a fault either, and no light code: the app says why. The
+         * button never gets here (it asks for a second hold instead). */
+        status_led_notify_activity();
+        s_last_error = code;
+        gatt_svr_notify_tank();
+        return;
+    }
     s_last_error = code;
     status_led_show_error(code);
     gatt_svr_notify_tank();
 }
 
-/** Returns the reason the pump may not start now, or PUMP_ERR_NONE. */
-static uint8_t start_blocker(void)
+/** Returns the reason the pump may not start now, or PUMP_ERR_NONE.
+ * [confirmed]: the user chose to start although the last reading was full. */
+static uint8_t start_blocker(bool confirmed)
 {
     if (pump_update_in_progress()) {
         return PUMP_ERR_UPDATING;
@@ -160,13 +171,18 @@ static uint8_t start_blocker(void)
     if (lora_link_active_tank_full()) {
         return PUMP_ERR_TANK_FULL;
     }
+    /* Full when last heard, but not confirmed since (a restart, or the
+     * sensor went quiet): a person may start anyway, automation may not. */
+    if (!confirmed && lora_link_active_tank_unconfirmed_full()) {
+        return PUMP_ERR_TANK_UNCONFIRMED;
+    }
     return PUMP_ERR_NONE;
 }
 
 uint8_t pump_control_start_blocker(void)
 {
     lock();
-    const uint8_t blocker = start_blocker();
+    const uint8_t blocker = start_blocker(false);
     unlock();
     return blocker;
 }
@@ -196,10 +212,10 @@ static void buzz_for(bool on, pump_cause_t cause)
     }
 }
 
-static void set_state(bool on, bool beep, pump_cause_t cause)
+static void set_state(bool on, bool beep, pump_cause_t cause, bool confirmed)
 {
     if (on) {
-        const uint8_t blocker = start_blocker();
+        const uint8_t blocker = start_blocker(confirmed);
         if (blocker != PUMP_ERR_NONE) {
             ESP_LOGW(TAG, "Start denied, error %u", blocker);
             deny_start(blocker, cause);
@@ -261,14 +277,21 @@ static void set_state(bool on, bool beep, pump_cause_t cause)
 void pump_control_set(bool on, pump_cause_t cause)
 {
     lock();
-    set_state(on, true, cause);
+    set_state(on, true, cause, false);
     unlock();
 }
 
 void pump_control_set_silent(bool on, pump_cause_t cause)
 {
     lock();
-    set_state(on, false, cause);
+    set_state(on, false, cause, false);
+    unlock();
+}
+
+void pump_control_start_confirmed(pump_cause_t cause, bool beep)
+{
+    lock();
+    set_state(true, beep, cause, true);
     unlock();
 }
 
@@ -324,9 +347,35 @@ bool pump_control_next_tank(void)
     return pump_control_switch_tank(next);
 }
 
-/** Start a fill if a schedule is due now. Switches to its tank first. */
+/* Switch to [slot] and start. A tank that says full, or was full when last
+ * heard and hasn't confirmed since, refuses it (the schedule is skipped). */
+static void start_schedule(int slot)
+{
+    if (!pump_control_switch_tank((uint8_t)slot)) {
+        ESP_LOGW(TAG, "Schedule slot %d missing", slot);
+        return;
+    }
+    ESP_LOGI(TAG, "Schedule start, slot %d", slot);
+    pump_control_set(true, PUMP_CAUSE_SCHEDULE);
+}
+
+/**
+ * Start a fill if a schedule is due now. Right after a restart the tank's
+ * reading is not known yet, so the schedule waits for its first packet (at
+ * most one offline window from boot), then starts or is refused on it.
+ */
 static void start_due_schedule(void)
 {
+    if (s_held_sched >= 0) {
+        if (s_on) {
+            ESP_LOGI(TAG, "Held schedule for slot %d dropped: the pump started", s_held_sched);
+            s_held_sched = -1;
+        } else if (!lora_link_slot_awaiting((uint8_t)s_held_sched)) {
+            const int slot = s_held_sched;
+            s_held_sched = -1;
+            start_schedule(slot);
+        }
+    }
     pump_civil_time_t now;
     if (!pump_clock_now(&now)) {
         return;
@@ -335,12 +384,13 @@ static void start_due_schedule(void)
     if (slot < 0 || s_on) {
         return;
     }
-    if (!pump_control_switch_tank((uint8_t)slot)) {
-        ESP_LOGW(TAG, "Schedule slot %d missing", slot);
+    ESP_LOGI(TAG, "Schedule due %02u:%02u slot %d", now.hour, now.minute, slot);
+    if (lora_link_slot_awaiting((uint8_t)slot)) {
+        ESP_LOGI(TAG, "Schedule waits for the tank's first reading since the restart");
+        s_held_sched = slot;
         return;
     }
-    ESP_LOGI(TAG, "Schedule start %02u:%02u slot %d", now.hour, now.minute, slot);
-    pump_control_set(true, PUMP_CAUSE_SCHEDULE);
+    start_schedule(slot);
 }
 
 /** Stop the pump once it has run for the active tank's auto-off time. */
