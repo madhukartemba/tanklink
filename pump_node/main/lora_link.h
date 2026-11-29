@@ -56,14 +56,18 @@ typedef struct {
 /** Snapshot of one paired sensor. False if [node] is not paired. */
 bool lora_link_node_status(uint8_t node, lora_node_status_t *out);
 
-/** The selected tank's sensor said full since this boot and is online. */
+/** The selected tank's sensor said full and is online. */
 bool lora_link_active_tank_full(void);
-/** [slot]'s sensor said full since this boot and is online: a start is refused. */
+/**
+ * [slot]'s sensor said full and is online: a start is refused. A reading
+ * saved before a restart counts while it is inside the offline window.
+ */
 bool lora_link_slot_full(uint8_t slot);
 /**
- * [slot]'s last known reading is full but nothing confirms it now: it was
- * saved before this boot and no packet came since, or the sensor went
- * offline while full. A manual start asks first, an automatic one is refused.
+ * [slot]'s last known reading is full but is too old to trust: the sensor
+ * went offline while full, or the reading saved before this boot is past
+ * the offline window (or there was no clock to date it) and no packet came
+ * since. A manual start asks first, an automatic one is refused.
  */
 bool lora_link_slot_unconfirmed_full(uint8_t slot);
 bool lora_link_active_tank_unconfirmed_full(void);

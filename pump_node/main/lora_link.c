@@ -448,10 +448,12 @@ static void poll_last_save(void)
 
 /*
  * Restore a sensor's last packet so a restart does not show it as never
- * heard (only when the clock is known, RTC). A restored reading never blocks
- * or starts a fill by itself: only one sent since boot does. Its floats are
- * kept apart (boot_flags, even without a clock) so a tank that was full
- * before the restart is not filled blind.
+ * heard (only when the clock is known, RTC). A restored "full" still counts
+ * as full while the record is inside the sensor's offline window, as if the
+ * pump had not restarted. Nothing else restored starts a fill: low and ready
+ * need a packet sent since boot. The floats are also kept apart (boot_flags,
+ * even without a clock) so a tank that was full before the restart is not
+ * filled blind once that window has passed.
  */
 static void restore_last(uint8_t node)
 {
@@ -474,8 +476,8 @@ static void restore_last(uint8_t node)
         return;
     }
     node_rt_t *rt = &s_rt[node];
-    /* The floats as last heard, whatever their age: a full reading here
-     * makes a manual start ask first and an automatic one wait (see
+    /* The floats as last heard, whatever their age: a full reading too old
+     * to trust makes a manual start ask first and an automatic one wait (see
      * lora_link_slot_unconfirmed_full). */
     rt->boot_flags = rec.flags;
     rt->boot_flags_known = true;
@@ -534,8 +536,8 @@ static void send_ack(const tanklink_lora_status_t *pkt, const uint8_t key[TL_KEY
 
 /*
  * The standby glow for the selected tank. Full comes first and uses the
- * same test as the start check. All three need a packet since boot: a
- * restored reading shows white (not known).
+ * same test as the start check (a restored full reading inside the offline
+ * window counts). Low and ready need a packet since boot: otherwise white.
  */
 static void show_tank_led(void)
 {
@@ -936,7 +938,7 @@ esp_err_t lora_link_init(void)
         s_ready = false;
         return ESP_ERR_NO_MEM;
     }
-    show_tank_led(); /* a restored full record shows blue; the rest waits for a packet */
+    show_tank_led(); /* a restored full record inside its window shows blue; the rest waits for a packet */
     ESP_LOGI(TAG, "listening for tank sensors @ %u Hz", (unsigned)CONFIG_PUMP_LORA_FREQ_HZ);
     return ESP_OK;
 }
@@ -1026,7 +1028,9 @@ bool lora_link_node_status(uint8_t node, lora_node_status_t *out)
 bool lora_link_slot_full(uint8_t slot)
 {
     const uint8_t node = pump_tanks_slot_node(slot);
-    return node != PUMP_NODE_NONE && node_online(node) && s_rt[node].fresh_since_boot &&
+    /* A reading restored after a restart counts while it is inside the
+     * offline window, the same as one heard before the restart would have. */
+    return node != PUMP_NODE_NONE && node_online(node) &&
            pump_tanks_slot_is_full(slot, s_rt[node].flags);
 }
 
@@ -1036,10 +1040,15 @@ bool lora_link_slot_unconfirmed_full(uint8_t slot)
     if (node == PUMP_NODE_NONE) {
         return false;
     }
+    if (node_online(node)) {
+        /* A trusted reading: lora_link_slot_full decides. */
+        return false;
+    }
+    /* Full when it went quiet, or in a record too old (or without a clock to
+     * date it) after a restart. */
     const node_rt_t *rt = &s_rt[node];
-    if (rt->fresh_since_boot) {
-        /* Heard since boot, and full when it went quiet. */
-        return !node_online(node) && pump_tanks_slot_is_full(slot, rt->flags);
+    if (rt->heard) {
+        return pump_tanks_slot_is_full(slot, rt->flags);
     }
     return rt->boot_flags_known && pump_tanks_slot_is_full(slot, rt->boot_flags);
 }
@@ -1152,10 +1161,9 @@ uint8_t lora_link_tank_flags(void)
     if (!lora_link_tank_bound()) {
         return out;
     }
-    /* Full only on a reading sent since boot, as the start check: a restored
-     * one is pump_flags bit 1 in the Tank payload instead. */
-    const node_rt_t *rt = active_rt();
-    if (rt && rt->fresh_since_boot && pump_tanks_active_is_full(raw)) {
+    /* The same test as the start check; a full reading too old to trust is
+     * pump_flags bit 1 in the Tank payload instead. */
+    if (lora_link_active_tank_full()) {
         out |= TANKLINK_LORA_FLAG_SENSOR1;
     }
     if (pump_tanks_mode() == PUMP_SENSOR_MODE_EMPTY && !(raw & TANKLINK_LORA_FLAG_SENSOR2)) {

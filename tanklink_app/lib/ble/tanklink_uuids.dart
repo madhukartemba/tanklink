@@ -235,8 +235,8 @@ class TankLinkUuids {
   static const tankStatusFaultAt = 53;
 
   /// Pump-wide flags: bit 0 = the pump's clock lost power since it started,
-  /// bit 1 = the selected tank was full when last heard and hasn't confirmed
-  /// since (a restart, or its sensor went offline).
+  /// bit 1 = the selected tank was full when last heard and that reading is
+  /// too old to trust (its sensor went offline, or a restart past its window).
   static const tankStatusPumpFlagsAt = 54;
   static const tankStatusClockLost = 0x01;
   static const tankStatusTankWasFull = 0x02;

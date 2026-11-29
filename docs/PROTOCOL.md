@@ -192,7 +192,7 @@ The sensor of the **selected** tank (the one the pump fills), plus pump-wide err
 | 1 | 1 | LoRa pairing window open |
 | 2 | 6 | tank_id (tank MAC) |
 | 8 | 3 | tank fw major, minor, patch |
-| 11 | 1 | flags: bit 0 = the selected tank is full (on a reading sent since the pump started; a restored one is pump flags bit 1), bit 1 = almost empty (that sensor in almost-empty mode), bits 2–3 as LoRa |
+| 11 | 1 | flags: bit 0 = the selected tank is full (as the start check: online, including a reading restored after a restart while inside the offline window; one too old to trust is pump flags bit 1), bit 1 = almost empty (that sensor in almost-empty mode), bits 2–3 as LoRa |
 | 12 | 1 | battery % |
 | 13 | 1 | online (bound and heard within the stale window) |
 | 14 | 2 | seconds since last packet (`0xFFFF` = never). Survives a restart when the DS3231 holds the time |
@@ -207,7 +207,7 @@ The sensor of the **selected** tank (the one the pump fills), plus pump-wide err
 | 48 | 4 | how long it ran before the cut, seconds (u32, ±1 min) |
 | 52 | 1 | tank board revision (0 = not heard yet) |
 | 53 | 1 | selected tank's own fault code (see `ERROR_CODES.md`, 0 = none) |
-| 54 | 1 | pump flags: bit 0 = the pump's clock lost power since it started (coin cell flat or missing). Not cleared by setting the time; the app shows *Clock battery flat*. Bit 1 (minor 12) = the selected tank was full when last heard and hasn't confirmed since (see *Full, but not confirmed*) |
+| 54 | 1 | pump flags: bit 0 = the pump's clock lost power since it started (coin cell flat or missing). Not cleared by setting the time; the app shows *Clock battery flat*. Bit 1 (minor 12) = the selected tank was full when last heard and that reading is too old to trust (see *Full, but not confirmed*) |
 | 55 | 4 | pump boot id (u32): random, new every time the pump starts. The app keeps a dismissed *Clock battery flat* banner hidden only for the boot it was dismissed on |
 | 59 | 2 | offline window (u16 seconds, minor 11): the selected sensor counts as offline after this long without a packet (see "Offline window" under LoRa) |
 
@@ -238,7 +238,7 @@ Up to 8 slots. With no sensor paired there is exactly one slot (`sensor_index` `
 
 **Only the selected tank** blocks a start when full or stops a running fill. Other tanks may be full (a lever or valve picks the tank). Selecting another slot (Cmd `0xA4`) is refused while the pump runs. A schedule switches to its slot before starting.
 
-**Full, but not confirmed** (minor 12). Only a reading the sensor sent since the pump started counts as "full" (error 1, start refused for everyone). The pump also keeps the last reading saved before a restart (NVS `tl_tank/last<N>`, read even when the clock is unknown). If that reading, or the last one before the sensor went offline, was full and nothing has confirmed it since, the tank is *full, not confirmed* (Tank pump flags bit 1):
+**Full, but not confirmed** (minor 12). A full reading from an online sensor is "full" (error 1, start refused for everyone). That includes the reading saved before a restart (NVS `tl_tank/last<N>`) while it is inside the sensor's offline window, dated by the DS3231: a restart doesn't make it less true. If the sensor went offline while full, or the saved reading is past that window (or the pump has no clock to date it; it is read anyway), and no packet came since, the tank is *full, not confirmed* (Tank pump flags bit 1):
 
 - **App:** asks "Tank may be full", then sends Cmd `0x01 0x01`. A plain `0x01` is refused with error 11 (no light code).
 - **Button:** the first 1 s hold turns amber with the refused sound and doesn't start. A second hold within 10 s turns green and starts. A double tap to another tank cancels it.
