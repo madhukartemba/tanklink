@@ -3,6 +3,11 @@
 /// Pure, so it is unit tested. The daily **low** is used: on solar it is the
 /// reading before the panel starts charging again, so a falling low means
 /// the panel is not keeping up.
+///
+/// The tank reports charge left (its voltage curve is a LiPo's), so the low
+/// falls by about the same percentage each day under a steady drain, whatever
+/// the pack's size. "Days left" is that daily drop measured from the log; no
+/// capacity or current is assumed.
 library;
 
 import 'models.dart';
@@ -26,14 +31,23 @@ class BatteryOutlook {
 
   final BatteryTrend trend;
 
-  /// Days until the daily low reaches [BatteryOutlook.emptyPct], when draining.
+  /// Days until the daily low reaches [BatteryOutlook.emptyPct], when draining
+  /// and there are enough days of the current drain to say.
   final int? daysLeft;
 
   /// Below this the sensor stops sending reliably.
   static const emptyPct = 5;
 
+  /// A daily low at or above this counts as full. Right after a full charge
+  /// the voltage settles for a day or two, which looks like a fast drain, so
+  /// these days are left out of the slope.
+  static const fullPct = 90;
+
   /// Days of log needed before guessing a trend.
   static const minDays = 3;
+
+  /// Days of the current drain needed before saying how many days are left.
+  static const minDaysForEstimate = 5;
 
   /// Slope (percent per day) that counts as flat.
   static const flatPerDay = 0.5;
@@ -48,28 +62,47 @@ class BatteryOutlook {
     return 'Months left';
   }
 
-  /// Least-squares slope of the daily lows over the logged days.
   static BatteryOutlook from(List<BatteryDay> days) {
-    final span = days.isEmpty ? 0 : days.last.day - days.first.day;
-    if (days.length < minDays || span < minDays - 1) {
+    if (days.isEmpty) return const BatteryOutlook(BatteryTrend.unknown);
+    // Full now: solar has caught up, whatever came before.
+    if (days.last.minPct >= fullPct) {
+      return days.length < minDays
+          ? const BatteryOutlook(BatteryTrend.unknown)
+          : const BatteryOutlook(BatteryTrend.steady);
+    }
+    // The current stretch below full: the days since the low was last full.
+    var first = days.length - 1;
+    while (first > 0 && days[first - 1].minPct < fullPct) {
+      first--;
+    }
+    final run = days.sublist(first);
+    final span = run.last.day - run.first.day;
+    if (run.length < minDays || span < minDays - 1) {
       return const BatteryOutlook(BatteryTrend.unknown);
     }
-    final n = days.length;
-    final mx = days.fold<double>(0, (a, d) => a + d.day) / n;
-    final my = days.fold<double>(0, (a, d) => a + d.minPct) / n;
-    var num = 0.0;
-    var den = 0.0;
-    for (final d in days) {
-      num += (d.day - mx) * (d.minPct - my);
-      den += (d.day - mx) * (d.day - mx);
-    }
-    final slope = den == 0 ? 0.0 : num / den;
+    final slope = _medianSlope(run);
     if (slope > flatPerDay) return const BatteryOutlook(BatteryTrend.charging);
     if (slope >= -flatPerDay) return const BatteryOutlook(BatteryTrend.steady);
-    final left = (days.last.minPct - emptyPct) / -slope;
+    if (run.length < minDaysForEstimate || span < minDaysForEstimate - 1) {
+      return const BatteryOutlook(BatteryTrend.draining);
+    }
+    final left = (run.last.minPct - emptyPct) / -slope;
     return BatteryOutlook(
       BatteryTrend.draining,
       daysLeft: left < 0 ? 0 : left.round(),
     );
+  }
+
+  /// Median of the slopes between every pair of days (Theil–Sen), so one
+  /// cloudy day or odd reading doesn't set the trend.
+  static double _medianSlope(List<BatteryDay> days) {
+    final slopes = <double>[
+      for (var i = 0; i < days.length; i++)
+        for (var j = i + 1; j < days.length; j++)
+          if (days[j].day != days[i].day)
+            (days[j].minPct - days[i].minPct) / (days[j].day - days[i].day),
+    ]..sort();
+    final m = slopes.length ~/ 2;
+    return slopes.length.isOdd ? slopes[m] : (slopes[m - 1] + slopes[m]) / 2;
   }
 }

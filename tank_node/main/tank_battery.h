@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 esp_err_t tank_battery_init(void);
-/** Estimate 0-100 from LiPo divider on BAT ADC GPIO. */
+/** State of charge 0-100 from the LiPo divider on the BAT ADC GPIO (0 = no reading). */
 uint8_t tank_battery_percent(void);
 
 #ifdef __cplusplus

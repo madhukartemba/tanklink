@@ -60,7 +60,7 @@ String batteryHint(
   return switch (outlook.trend) {
     BatteryTrend.charging => 'Charging from solar',
     BatteryTrend.steady => 'Solar keeping up',
-    BatteryTrend.draining => outlook.leftLabel ?? 'Slowly draining',
+    BatteryTrend.draining => outlook.leftLabel ?? 'Draining',
     BatteryTrend.unknown => pct >= 60 ? 'Good' : 'Fine for now',
   };
 }

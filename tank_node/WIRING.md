@@ -31,7 +31,7 @@ The tank runs from a 1-cell LiPo on the XIAO's **BAT+ / BAT−** pads, charged b
 - **Solar → VIN (5 V in) → XIAO 5V pin.** The XIAO's own charger charges the LiPo from it. No separate charger board.
 - Use a panel with a **regulated 5 V output** (or a panel through a 5 V regulator). A bare "6 V" panel can rise well above 5 V in full sun.
 - USB-C does the same job when you plug it in on the bench.
-- The battery % in the app is the LiPo voltage through the 2:1 divider on D0. The pump logs each sensor's lowest and highest % per day for two weeks. The app uses the daily lows to say whether solar is keeping up, or about how long the battery has left.
+- The battery % in the app is the charge left in the LiPo, worked out from its voltage (2:1 divider on D0, read with the chip's ADC calibration, through a LiPo discharge curve). The pump logs each sensor's lowest and highest % per day for two weeks. The app uses the daily lows to say whether solar is keeping up, or about how long the battery has left: it measures how many % the low drops per day, so it works for any pack size. It ignores days the battery was near full (the voltage settles for a day or two after a full charge), and gives a number of days only after 5 days of the drain.
 - If the daily low keeps falling, the panel isn't getting enough sun: move or clean it, or use a bigger one.
 
 ### Deep sleep
