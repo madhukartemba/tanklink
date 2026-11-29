@@ -509,10 +509,29 @@ static void send_ack(const tanklink_lora_status_t *pkt, const uint8_t key[TL_KEY
     (void)sx1278_start_rx();
 }
 
+/*
+ * The standby glow for the selected tank. Full comes first and uses the
+ * same test as the start check (a restored record counts). Ready and low
+ * need a packet since boot: green only on fresh word from the sensor.
+ */
+static void show_tank_led(void)
+{
+    const uint8_t slot = pump_tanks_active();
+    status_led_tank_t state = STATUS_LED_TANK_UNKNOWN;
+    if (lora_link_slot_full(slot)) {
+        state = STATUS_LED_TANK_FULL;
+    } else if (lora_link_slot_low(slot)) {
+        state = STATUS_LED_TANK_LOW;
+    } else if (lora_link_slot_fresh(slot)) {
+        state = STATUS_LED_TANK_READY;
+    }
+    status_led_set_tank_state(state);
+}
+
 void lora_link_on_active_changed(void)
 {
     const uint8_t node = pump_tanks_active_node();
-    status_led_set_tank_full(lora_link_active_tank_full());
+    show_tank_led();
     /* "Tank out of range" is about the selected tank only. */
     if (pump_control_last_error() == PUMP_ERR_TANK_OFFLINE &&
         (node == PUMP_NODE_NONE || node_online(node))) {
@@ -551,7 +570,7 @@ static void apply_tank_packet(uint8_t node, const tanklink_lora_status_t *pkt,
     bool full = false;
     if (active) {
         full = pump_tanks_active_is_full(pkt->flags);
-        status_led_set_tank_full(full);
+        show_tank_led();
         /* Only the selected tank stops a fill; other tanks may well be full. */
         if (full && pump_control_is_on()) {
             pump_control_set(false, PUMP_CAUSE_TANK_FULL);
@@ -749,12 +768,16 @@ static void poll_online(void)
             ESP_LOGW(TAG, "sensor %u went offline (no packet ≥%us)", n,
                      (unsigned)node_stale_sec(n));
             if (n == active) {
+                show_tank_led();
                 pump_control_set_error(PUMP_ERR_TANK_OFFLINE);
                 pump_alert_raise(TL_ALERT_TANK_OFFLINE, pump_tanks_active());
             }
             gatt_svr_notify_nodes();
         } else if (online && !rt->was_online) {
             rt->was_online = true;
+            if (n == active) {
+                show_tank_led();
+            }
             if (n == active && pump_control_last_error() == PUMP_ERR_TANK_OFFLINE) {
                 pump_control_clear_error();
             }
@@ -878,6 +901,7 @@ esp_err_t lora_link_init(void)
         s_ready = false;
         return ESP_ERR_NO_MEM;
     }
+    show_tank_led(); /* a restored full record shows blue; the rest waits for a packet */
     ESP_LOGI(TAG, "listening for tank sensors @ %u Hz", (unsigned)CONFIG_PUMP_LORA_FREQ_HZ);
     return ESP_OK;
 }

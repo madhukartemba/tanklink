@@ -51,6 +51,19 @@ Same flash pattern as the tank: **N short red flashes**, a long pause, then the 
 
 Holding the button with the pump off grows a blue light from the center. At 1 s it beeps and turns **green** if letting go will start the pump, or **red** with a double beep if it can't (tank full, not paired, an update or a lockout); letting go on red shows the error code. During phone pairing it stays blue (letting go ends pairing).
 
+### Standby colour (not an error code)
+
+With the pump off, a steady dim glow in the middle shows the **selected** tank:
+
+| Colour | Means |
+| --- | --- |
+| **Green** | Ready to fill: not full, and its sensor has reported since the pump started |
+| **Blue** | Full: a start is refused (code 1) |
+| **Yellow** | Ready to fill, and the almost-empty float is down (only with Empty float on) |
+| **White** | Not known: the sensor is offline, hasn't reported since the pump started, or there is no sensor |
+
+Full uses the same test as the start check, so a full reading restored after a restart shows blue at once. Green and yellow wait for the first packet after a restart (up to one tank update interval). When the sensor goes offline the glow turns white, and code 3 flashes.
+
 ### Selecting a tank from the button (not an error code)
 
 With the pump off and two or more tanks, a short **tap** (under 0.4 s) shows which tank is selected. A **double tap** (a second tap within 0.4 s) selects the next tank, wrapping around, beeps once (Buzzer → Tank switched in the app) and shows it the same way.

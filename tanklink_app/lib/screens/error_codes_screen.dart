@@ -100,8 +100,19 @@ const _pumpLights = [
     'Blue light sweeping side to side',
     'Pairing: ready for a phone to add it, or listening for a tank sensor.',
   ),
-  ('Soft white glow in the middle', 'Standby. The selected tank is not full.'),
-  ('Soft teal glow in the middle', 'Standby. The selected tank is full.'),
+  (
+    'Soft green glow in the middle',
+    'Standby. Ready to fill: the selected tank is not full and its sensor reported.',
+  ),
+  ('Soft blue glow in the middle', 'Standby. The selected tank is full.'),
+  (
+    'Soft yellow glow in the middle',
+    'Standby. Ready to fill, and the selected tank is running low.',
+  ),
+  (
+    'Soft white glow in the middle',
+    'Standby. The selected tank\'s sensor is offline, hasn\'t reported since the pump started, or there is no sensor.',
+  ),
   (
     'One brighter pulse in the middle',
     'Something just happened: a tank sensor reported, the app sent a command, or a button was pressed.',

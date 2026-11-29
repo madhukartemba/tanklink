@@ -48,13 +48,9 @@ extern "C" status_led_mode_t status_led_get_mode(void)
 {
     return STATUS_LED_IDLE;
 }
-extern "C" void status_led_set_tank_full(bool full)
+extern "C" void status_led_set_tank_state(status_led_tank_t state)
 {
-    (void)full;
-}
-extern "C" bool status_led_get_tank_full(void)
-{
-    return false;
+    (void)state;
 }
 extern "C" void status_led_notify_ble_connect(void) {}
 extern "C" void status_led_notify_activity(void) {}
@@ -96,7 +92,7 @@ volatile uint32_t s_fill_t0_ms = 0;
 volatile uint32_t s_fill_ms = 1;
 volatile uint8_t s_ota_pct_target = 0;
 volatile uint8_t s_brightness_pct = 70;
-volatile bool s_tank_full = false;
+volatile status_led_tank_t s_tank_state = STATUS_LED_TANK_UNKNOWN;
 volatile bool s_connect_pulse_req = false;
 volatile bool s_activity_pulse_req = false;
 volatile uint8_t s_error_code = 1;
@@ -117,12 +113,31 @@ float s_hold_pct = 0.0f;
 float s_ota_pct = 0.0f;
 float s_bri = 0.70f;
 
-/* Standby: not full = soft white; full = soft teal. Connect pulse = sky blue. */
-static constexpr uint32_t kStandbyNotFull = Color::rgb(220, 225, 235);
-static constexpr uint32_t kStandbyFull = Color::rgb(0, 200, 170);
+/* Standby, the selected tank: green = ready to fill, blue = full, yellow =
+ * ready and low, white = not known. Far apart in hue, so they stay distinct
+ * behind the diffuser at standby level. Connect pulse = sky blue. */
+static constexpr uint32_t kStandbyReady = Color::rgb(40, 220, 80);
+static constexpr uint32_t kStandbyFull = Color::rgb(40, 110, 255);
+static constexpr uint32_t kStandbyLow = Color::rgb(255, 190, 0);
+static constexpr uint32_t kStandbyUnknown = Color::rgb(220, 225, 235);
 static constexpr uint32_t kConnectPulse = Color::rgb(70, 150, 255);
 /* Tanks 5-8 on the tank display (1-4 use the standby white). */
 static constexpr uint32_t kTankSecond = Color::rgb(170, 60, 255);
+
+static uint32_t standby_color(void)
+{
+    switch (s_tank_state) {
+    case STATUS_LED_TANK_READY:
+        return kStandbyReady;
+    case STATUS_LED_TANK_FULL:
+        return kStandbyFull;
+    case STATUS_LED_TANK_LOW:
+        return kStandbyLow;
+    case STATUS_LED_TANK_UNKNOWN:
+    default:
+        return kStandbyUnknown;
+    }
+}
 
 static float clamp01(float v)
 {
@@ -340,7 +355,8 @@ class ErrorBlink final : public pixelengine::Animation {
 /**
  * Standby glow: a steady dim center. A short pulse shows only when something
  * happens (a tank packet, a phone command, a button); a phone connecting
- * gives a sky-blue one. No pulse on a timer.
+ * gives a sky-blue one, blended from and back into the standby colour. A new
+ * standby colour fades in over about half a second. No pulse on a timer.
  */
 class CenterIdleGlow final : public pixelengine::Animation {
    public:
@@ -372,6 +388,18 @@ class CenterIdleGlow final : public pixelengine::Animation {
 
         std::fill(buffer_.begin(), buffer_.end(), 0);
 
+        constexpr float kFloor = 0.20f;
+        /* The shown standby colour eases toward the tank's colour. */
+        const uint32_t target = standby_color();
+        const float goal[3] = {static_cast<float>(Color::r(target)),
+                               static_cast<float>(Color::g(target)),
+                               static_cast<float>(Color::b(target))};
+        for (int c = 0; c < 3; ++c) {
+            rgb_[c] = rgb_set_ ? rgb_[c] + (goal[c] - rgb_[c]) * 0.10f : goal[c];
+        }
+        rgb_set_ = true;
+        const uint32_t glow = mix(rgb_, kConnectPulse, 0.0f);
+
         if (connect_active_) {
             constexpr float kConnDur = 0.85f;
             const float u = (now_sec() - connect_t0_) / kConnDur;
@@ -385,13 +413,13 @@ class CenterIdleGlow final : public pixelengine::Animation {
                 } else {
                     pulse = 1.0f - smoother01((u - 0.35f) / 0.65f);
                 }
-                paint_center(kConnectPulse, 0.18f + 0.72f * pulse, pulse);
+                /* Colour follows the pulse: standby colour at both ends. */
+                paint_center(mix(rgb_, kConnectPulse, pulse), kFloor + 0.70f * pulse, pulse);
                 return;
             }
         }
 
         constexpr float kPulse = 1.0f;
-        constexpr float kFloor = 0.20f;
         constexpr float kPeak = 0.48f;
 
         float pulse = 0.0f;
@@ -406,11 +434,22 @@ class CenterIdleGlow final : public pixelengine::Animation {
             }
         }
         const float level = kFloor + (kPeak - kFloor) * pulse;
-        const uint32_t color = s_tank_full ? kStandbyFull : kStandbyNotFull;
-        paint_center(color, level, pulse);
+        paint_center(glow, level, pulse);
     }
 
    private:
+    /** [from] blended toward [to] by [t] (0..1). */
+    static uint32_t mix(const float from[3], uint32_t to, float t)
+    {
+        const float r = from[0] + (static_cast<float>(Color::r(to)) - from[0]) * t;
+        const float g = from[1] + (static_cast<float>(Color::g(to)) - from[1]) * t;
+        const float b = from[2] + (static_cast<float>(Color::b(to)) - from[2]) * t;
+        return Color::rgb(static_cast<uint8_t>(r + 0.5f), static_cast<uint8_t>(g + 0.5f),
+                          static_cast<uint8_t>(b + 0.5f));
+    }
+
+    float rgb_[3] = {0.0f, 0.0f, 0.0f};
+    bool rgb_set_ = false;
     void paint_center(uint32_t color, float bri, float pulse)
     {
         for (size_t i = 0; i < led_count_; ++i) {
@@ -784,7 +823,7 @@ void apply_mode(status_led_mode_t mode)
         if (s_hold_pct < 1.0f) {
             const uint32_t from = (s_applied == STATUS_LED_IDLE ||
                                    s_applied == STATUS_LED_TANK_SELECT)
-                                      ? (s_tank_full ? kStandbyFull : kStandbyNotFull)
+                                      ? standby_color()
                                       : s_hold_color_target;
             s_hold_rgb[0] = Color::r(from);
             s_hold_rgb[1] = Color::g(from);
@@ -813,7 +852,7 @@ void apply_mode(status_led_mode_t mode)
         const uint8_t zones = second ? count - 4 : std::min<uint8_t>(count, 4);
         /* Immediate: no crossfade blurring the first pulse. */
         auto tank = std::make_unique<TankSelect>(kN, zones, nth % 4,
-                                                 second ? kTankSecond : kStandbyNotFull);
+                                                 second ? kTankSecond : kStandbyUnknown);
         s_tank = tank.get();
         s_px.setAnimationImmediate(std::move(tank));
         break;
@@ -998,14 +1037,9 @@ extern "C" status_led_mode_t status_led_get_mode(void)
     return s_mode;
 }
 
-extern "C" void status_led_set_tank_full(bool full)
+extern "C" void status_led_set_tank_state(status_led_tank_t state)
 {
-    s_tank_full = full;
-}
-
-extern "C" bool status_led_get_tank_full(void)
-{
-    return s_tank_full;
+    s_tank_state = state;
 }
 
 extern "C" void status_led_notify_ble_connect(void)

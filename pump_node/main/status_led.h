@@ -40,9 +40,15 @@ void status_led_set_brightness(uint8_t percent); /* 1-100 global master */
 uint8_t status_led_get_brightness(void);
 status_led_mode_t status_led_get_mode(void);
 
-/** Standby glow: white = not full, soft teal = full (tank sensor / LoRa later). */
-void status_led_set_tank_full(bool full);
-bool status_led_get_tank_full(void);
+/** The selected tank, as the standby glow shows it. */
+typedef enum {
+    STATUS_LED_TANK_UNKNOWN = 0, /* white: offline, not heard since boot, or no sensor */
+    STATUS_LED_TANK_READY,       /* green: not full, the sensor reported */
+    STATUS_LED_TANK_FULL,        /* blue: full, a start is refused */
+    STATUS_LED_TANK_LOW,         /* yellow: ready, and the almost-empty float is down */
+} status_led_tank_t;
+
+void status_led_set_tank_state(status_led_tank_t state);
 
 /** Short center accent pulse on standby when a phone links, then back to glow. */
 void status_led_notify_ble_connect(void);
