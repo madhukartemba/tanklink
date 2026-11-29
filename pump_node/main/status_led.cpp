@@ -72,6 +72,9 @@ extern "C" void status_led_show_tank(uint8_t count, uint8_t nth)
 
 /* ~50 Hz — smooth enough; less RMT contention vs BLE. */
 #define FRAME_MS 20
+/* While idle the task sleeps; an unchanged frame is re-sent this often in
+ * case one was garbled on the wire under BLE load. */
+#define KEEP_ALIVE_MS 2000
 /* Hold bloom after release: full to empty. */
 #define HOLD_SHRINK_MS 450.0f
 /* Tank display: one pulse every TANK_PULSE_S, then the zone stays lit for
@@ -86,6 +89,16 @@ using pixelengine::PixelEngine;
 namespace {
 
 PixelEngine s_px;
+TaskHandle_t s_task = nullptr;
+
+/* Anything that can change what the LEDs show calls this: the task sleeps
+ * while nothing is moving. */
+void wake_task(void)
+{
+    if (s_task != nullptr) {
+        xTaskNotifyGive(s_task);
+    }
+}
 volatile status_led_mode_t s_mode = STATUS_LED_BOOT;
 /* Hold fill: grows from 0 at s_fill_t0_ms to 100 % after s_fill_ms. */
 volatile uint32_t s_fill_t0_ms = 0;
@@ -397,6 +410,9 @@ class CenterIdleGlow final : public pixelengine::Animation {
                                static_cast<float>(Color::b(target))};
         for (int c = 0; c < 3; ++c) {
             rgb_[c] = rgb_set_ ? rgb_[c] + (goal[c] - rgb_[c]) * 0.10f : goal[c];
+            if (std::fabs(goal[c] - rgb_[c]) < 0.5f) {
+                rgb_[c] = goal[c]; /* arrive, so the glow can settle */
+            }
         }
         rgb_set_ = true;
         const uint32_t glow = mix(rgb_, kConnectPulse, 0.0f);
@@ -436,6 +452,18 @@ class CenterIdleGlow final : public pixelengine::Animation {
         }
         const float level = kFloor + (kPeak - kFloor) * pulse;
         paint_center(glow, level, pulse);
+    }
+
+    /** Steady glow in the tank's colour, no pulse running or asked for. */
+    bool settled() const override
+    {
+        if (!rgb_set_ || connect_active_ || activity_active_ || s_connect_pulse_req ||
+            s_activity_pulse_req) {
+            return false;
+        }
+        const uint32_t target = standby_color();
+        return rgb_[0] == Color::r(target) && rgb_[1] == Color::g(target) &&
+               rgb_[2] == Color::b(target);
     }
 
    private:
@@ -955,6 +983,14 @@ void anim_task(void *arg)
                                   static_cast<uint8_t>(s_hold_rgb[2] + 0.5f));
 
         s_px.update();
+        /* Nothing moving (steady standby glow, a solid colour): sleep until a
+         * setter wakes the task or the keep-alive is due. */
+        if (!s_boot_hold && s_mode == last && s_hold_pct <= 0.0f && s_px.idle()) {
+            const uint32_t ms = s_px.idleWaitMs();
+            ulTaskNotifyTake(pdTRUE, ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(ms));
+            wake = xTaskGetTickCount();
+            continue;
+        }
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(FRAME_MS));
     }
 }
@@ -970,8 +1006,9 @@ extern "C" esp_err_t status_led_init(void)
     /* The task paces the frames; the engine's gate only has to let them all
      * through (its ms clock can read a 20 ms period as 19). */
     s_px.setFps(2000.0f / FRAME_MS);
+    s_px.setKeepAliveMs(KEEP_ALIVE_MS);
 
-    if (xTaskCreate(anim_task, "status_led", 6144, nullptr, 4, nullptr) != pdPASS) {
+    if (xTaskCreate(anim_task, "status_led", 6144, nullptr, 4, &s_task) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
 
@@ -988,12 +1025,14 @@ extern "C" void status_led_set_mode(status_led_mode_t mode)
         s_ota_pct_target = 0;
         s_ota_pct = 0.0f;
     }
+    wake_task();
 }
 
 extern "C" void status_led_hold_fill(uint32_t duration_ms)
 {
     s_fill_ms = duration_ms < 1 ? 1 : duration_ms;
     s_fill_t0_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+    wake_task();
 }
 
 extern "C" void status_led_set_hold_color(status_led_hold_color_t color)
@@ -1013,11 +1052,13 @@ extern "C" void status_led_set_hold_color(status_led_hold_color_t color)
         s_hold_color_target = kHoldBlue;
         break;
     }
+    wake_task();
 }
 
 extern "C" void status_led_set_update_progress(uint8_t percent)
 {
     s_ota_pct_target = percent > 100 ? 100 : percent;
+    wake_task();
 }
 
 extern "C" void status_led_set_brightness(uint8_t percent)
@@ -1029,6 +1070,7 @@ extern "C" void status_led_set_brightness(uint8_t percent)
         percent = 100;
     }
     s_brightness_pct = percent;
+    wake_task();
 }
 
 extern "C" uint8_t status_led_get_brightness(void)
@@ -1044,16 +1086,19 @@ extern "C" status_led_mode_t status_led_get_mode(void)
 extern "C" void status_led_set_tank_state(status_led_tank_t state)
 {
     s_tank_state = state;
+    wake_task();
 }
 
 extern "C" void status_led_notify_ble_connect(void)
 {
     s_connect_pulse_req = true;
+    wake_task();
 }
 
 extern "C" void status_led_notify_activity(void)
 {
     s_activity_pulse_req = true;
+    wake_task();
 }
 
 extern "C" void status_led_show_tank(uint8_t count, uint8_t nth)
@@ -1067,6 +1112,7 @@ extern "C" void status_led_show_tank(uint8_t count, uint8_t nth)
     s_tank_nth = nth;
     s_tank_gen = s_tank_gen + 1;
     s_mode = STATUS_LED_TANK_SELECT;
+    wake_task();
 }
 
 extern "C" void status_led_show_error(uint8_t code)
@@ -1079,6 +1125,7 @@ extern "C" void status_led_show_error(uint8_t code)
     }
     if (s_boot_hold) {
         s_pending_error = code;
+        wake_task();
         return;
     }
     const status_led_mode_t cur = s_mode;
@@ -1090,6 +1137,7 @@ extern "C" void status_led_show_error(uint8_t code)
     }
     s_error_code = code;
     s_mode = STATUS_LED_ERROR;
+    wake_task();
 }
 
 #endif /* CONFIG_PUMP_ENABLE_NEOPIXEL */
