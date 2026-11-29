@@ -62,8 +62,8 @@ extern "C" {
 
 /* Firmware version. TANKLINK_FW_VERSION is built from the three numbers. */
 #define TANKLINK_FW_MAJOR 0
-#define TANKLINK_FW_MINOR 35
-#define TANKLINK_FW_PATCH 2
+#define TANKLINK_FW_MINOR 36
+#define TANKLINK_FW_PATCH 0
 #define TANKLINK_STR_(x) #x
 #define TANKLINK_STR(x) TANKLINK_STR_(x)
 #define TANKLINK_FW_VERSION \
