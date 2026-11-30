@@ -62,8 +62,23 @@ class BatteryOutlook {
     return 'Months left';
   }
 
-  static BatteryOutlook from(List<BatteryDay> days) {
+  /// Points above today's low, and at most this far below today's high,
+  /// for the latest reading to count as charging now.
+  static const chargingNowRise = 5;
+  static const chargingNowFromHigh = 2;
+
+  /// [nowPct] is the latest reading and [today] the pump-local day it is
+  /// from. The daily-low trend only moves a day later, so a battery that is
+  /// filling up in the sun right now shows as charging, whatever the lows say.
+  static BatteryOutlook from(List<BatteryDay> days, {int? nowPct, int? today}) {
     if (days.isEmpty) return const BatteryOutlook(BatteryTrend.unknown);
+    final last = days.last;
+    if (nowPct != null &&
+        last.day == today &&
+        nowPct >= last.minPct + chargingNowRise &&
+        nowPct >= last.maxPct - chargingNowFromHigh) {
+      return const BatteryOutlook(BatteryTrend.charging);
+    }
     // Full now: solar has caught up, whatever came before.
     if (days.last.minPct >= fullPct) {
       return days.length < minDays

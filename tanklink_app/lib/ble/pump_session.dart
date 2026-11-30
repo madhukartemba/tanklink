@@ -304,8 +304,21 @@ class PumpSession extends ChangeNotifier {
       sensor.batteryPct <= TankLinkUuids.tankBatteryLowPct;
 
   /// Battery trend from the pump's daily log for [sensor].
-  BatteryOutlook batteryOutlook(TankSensor sensor) =>
-      BatteryOutlook.from(batteryLogs[sensor.index] ?? const []);
+  BatteryOutlook batteryOutlook(TankSensor sensor) => BatteryOutlook.from(
+    batteryLogs[sensor.index] ?? const [],
+    nowPct: sensorOnline(sensor) && sensor.batteryPct > 0
+        ? sensor.batteryPct
+        : null,
+    today: _localDay(DateTime.now()),
+  );
+
+  /// Days since 1970 on this phone's local calendar, the pump's day too (its
+  /// clock is the phone's local time).
+  static int _localDay(DateTime t) => DateTime.utc(
+    t.year,
+    t.month,
+    t.day,
+  ).difference(DateTime.utc(1970)).inDays;
 
   /// The tank's sensor is paired and heard recently.
   bool slotOnline(TankSlot slot) {
@@ -1637,7 +1650,7 @@ class PumpSession extends ChangeNotifier {
     if (simBatteryPct != null) tankBatteryPct = simBatteryPct!;
     final lows = simBatteryLows;
     if (lows != null) {
-      final today = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+      final today = _localDay(DateTime.now());
       final days = [
         for (var i = 0; i < lows.length; i++)
           BatteryDay(

@@ -56,10 +56,7 @@ void main() {
   });
 
   test('full now: steady', () {
-    expect(
-      BatteryOutlook.from(lows([70, 80, 95])).trend,
-      BatteryTrend.steady,
-    );
+    expect(BatteryOutlook.from(lows([70, 80, 95])).trend, BatteryTrend.steady);
     expect(BatteryOutlook.from(lows([95])).trend, BatteryTrend.unknown);
   });
 
@@ -81,5 +78,45 @@ void main() {
       'Months left',
     );
     expect(const BatteryOutlook(BatteryTrend.steady).leftLabel, isNull);
+  });
+
+  group('charging right now', () {
+    // Lows falling to 9 % today; today it has charged up to 22 %.
+    final days = [
+      ...lows([30, 24, 18, 13]),
+      const BatteryDay(day: 20004, minPct: 9, maxPct: 22),
+    ];
+
+    test('reading well above today\'s low: charging', () {
+      expect(BatteryOutlook.from(days).trend, BatteryTrend.draining);
+      final o = BatteryOutlook.from(days, nowPct: 22, today: 20004);
+      expect(o.trend, BatteryTrend.charging);
+      expect(o.daysLeft, isNull);
+    });
+
+    test('falling back from today\'s high: the trend again', () {
+      expect(
+        BatteryOutlook.from(days, nowPct: 19, today: 20004).trend,
+        BatteryTrend.draining,
+      );
+    });
+
+    test('small rise: the trend', () {
+      final flat = [
+        ...lows([30, 24, 18, 13]),
+        const BatteryDay(day: 20004, minPct: 9, maxPct: 12),
+      ];
+      expect(
+        BatteryOutlook.from(flat, nowPct: 12, today: 20004).trend,
+        BatteryTrend.draining,
+      );
+    });
+
+    test('log not from today: the trend', () {
+      expect(
+        BatteryOutlook.from(days, nowPct: 22, today: 20005).trend,
+        BatteryTrend.draining,
+      );
+    });
   });
 }
