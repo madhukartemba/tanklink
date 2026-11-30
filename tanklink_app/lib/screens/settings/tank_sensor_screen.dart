@@ -6,6 +6,7 @@ import '../../ble/pump_session.dart';
 import '../../util/format.dart';
 import '../../util/error_text.dart';
 import '../../ble/tanklink_uuids.dart';
+import 'battery_chart.dart';
 import 'update_tiles.dart';
 import '../../util/haptics.dart';
 
@@ -645,7 +646,7 @@ class _BatteryTile extends StatelessWidget {
           'Lowest each day, last ${days.length} days: $first% → $last%. '
           'It charges from the solar panel.';
     }
-    return ListTile(
+    final tile = ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         low ? Icons.battery_alert_rounded : Icons.battery_std_rounded,
@@ -660,6 +661,17 @@ class _BatteryTile extends StatelessWidget {
                   '${batteryHint(sensor.batteryPct, low: low, outlook: outlook)}',
       ),
       subtitle: Text(detail),
+    );
+    if (days.length < 2) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
+          child: BatteryChart(days: days),
+        ),
+      ],
     );
   }
 }
