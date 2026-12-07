@@ -5,7 +5,8 @@
 // just in front of the outlet. While the pump runs, the jet pushes the
 // paddle forward; a magnet in the lever above the axle swings back toward
 // a reed switch in a tunnel inside the frame, and the contact closes. When
-// the flow stops, gravity swings the paddle back.
+// the flow stops, gravity swings the paddle back: six M3 nuts at the bottom
+// of the blade give it the weight.
 //
 // Output: a dry contact, normally open, closed while water flows. Wire it to
 // the tank sensor's second float input (D3 and GND). See README.md.
@@ -106,6 +107,18 @@ roof = 0.8;         // plastic over the magnet, on the pipe side
 pocket_z1 = T - roof;
 pocket_z0 = pocket_z1 - (mag_t + 0.2);
 mag_x = back_x - pocket_z0 - mag_t / 2;   // it lies on the pocket floor
+
+// Weight: six M3 nuts (stainless), three stacks of two side by side at the
+// bottom of the blade, dropped in at the same pause as the magnet. Steel at
+// the far end swings the paddle back far better than plastic, so the paddle
+// can print at low infill. The pockets end at pocket_z1 like the magnet's,
+// so the blade has a pad on its face over them, as thick as the lever.
+wt_stacks = 3;
+wt_pitch = nut_af + 1.0;                  // flats facing each other, 1 mm walls
+wt_ac = nut_af / cos(30);                 // across corners, up and down
+wt_z = blade_bot + 1.2 + wt_ac / 2;       // centres: 1.2 mm above the bottom edge
+wt_z0 = pocket_z1 - (2 * nut_h + 0.2);    // print height of the pocket floors
+wt_pad = 1.2;                             // the pad reaches this far past the pockets
 
 function rot(p, a) = [p[0] * cos(a) - p[1] * sin(a), p[0] * sin(a) + p[1] * cos(a)];
 function top_at(a) = rot([0, r_m], a);        // lever top centre at angle a
@@ -303,6 +316,15 @@ module mag_pocket() {
         cylinder(d = mag_d + 0.2, h = pocket_z1 - pocket_z0);
 }
 
+// the weight pockets in (y, z): hexagons, corners up and down
+module wt_2d() {
+    for (i = [0 : wt_stacks - 1])
+        translate([(i - (wt_stacks - 1) / 2) * wt_pitch, wt_z]) rotate(90) circle(d = wt_ac, $fn = 6);
+}
+
+// closed weight pockets: the nuts go in during the same pause as the magnet
+module wt_pockets() { along_x(back_x - pocket_z1, back_x - wt_z0) wt_2d(); }
+
 module paddle() {
     difference() {
         union() {
@@ -312,13 +334,25 @@ module paddle() {
             translate([0, -hub_half, 0]) rotate([-90, 0, 0]) cylinder(d = hub_d, h = 2 * hub_half);
             along_x(face_x, back_x) blade_2d();
             along_x(face_x - rim, face_x + eps) rim_2d();
+            // pad over the weight pockets
+            along_x(back_x - T, face_x + eps) intersection() { blade_2d(); offset(r = wt_pad) hull() wt_2d(); }
         }
         y_cyl(axle_d_arm, 2 * W, [0, 0]);
         mag_pocket();
+        wt_pockets();
     }
 }
 
 module magnet() { translate([mag_x, 0, r_m]) rotate([0, 90, 0]) cylinder(d = mag_d, h = mag_t, center = true); }
+
+// the nuts, stacked on the pocket floors
+module weights() {
+    along_x(back_x - wt_z0 - 2 * nut_h, back_x - wt_z0) for (i = [0 : wt_stacks - 1])
+        translate([(i - (wt_stacks - 1) / 2) * wt_pitch, wt_z]) difference() {
+            rotate(90) circle(d = 5.5 / cos(30), $fn = 6);
+            circle(d = 3);
+        }
+}
 
 // reed in its sleeve on the end of the cable, slid in to reed_at
 module reed_switch() {
@@ -347,7 +381,7 @@ if (part == "frame_a") {
 } else if (part == "assembly") {
     color("DimGray") frame_a();
     color("Gray") frame_b();
-    posed(flowing ? swing : 0) { color("SteelBlue") paddle(); color("Red") magnet(); }
+    posed(flowing ? swing : 0) { color("SteelBlue") paddle(); color("Red") magnet(); color("Silver") weights(); }
     reed_switch();
     pipe();
 }
