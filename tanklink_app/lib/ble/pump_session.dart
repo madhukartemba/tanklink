@@ -231,6 +231,7 @@ class PumpSession extends ChangeNotifier {
   Timer? _clockSyncTimer;
   Timer? _rssiTimer;
   bool _rssiBusy = false;
+  bool _disposed = false;
 
   /// The pump speaks a BLE protocol major this app does not. Only a firmware
   /// update is possible until the pump or the app is updated.
@@ -2899,12 +2900,22 @@ class PumpSession extends ChangeNotifier {
     unawaited(syncAlertBridge()); // tank names are in the notification text
   }
 
+  /// dispose() starts disconnect() and stopScan() without waiting, and a
+  /// connect or scan may still be running: none of them may notify after it.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _runTicker?.cancel();
     _ageTicker?.cancel();
     _clockSyncTimer?.cancel();
     _rssiTimer?.cancel();
+    _wifiProbeTimer?.cancel();
+    AppLink.stopListening();
     unawaited(disconnect());
     unawaited(stopScan());
     super.dispose();

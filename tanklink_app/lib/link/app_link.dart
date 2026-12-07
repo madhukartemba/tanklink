@@ -33,6 +33,9 @@ class AppLink {
       }
     });
   }
+
+  /// Drop the handler listen() set, so a link can't reach a disposed session.
+  static void stopListening() => _channel.setMethodCallHandler(null);
 }
 
 final _pumpPath = RegExp(r'^/pump/([0-9a-fA-F]{4})/?$');

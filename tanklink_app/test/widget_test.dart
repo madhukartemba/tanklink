@@ -1,13 +1,29 @@
+// The whole app starts up. Its first frame is StartGate's blank page: the
+// welcome pages or home only appear once the stores have answered.
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tanklink/main.dart';
 import 'package:tanklink/util/app_prefs.dart';
 
+Future<void> _startApp(WidgetTester t, Map<String, Object> prefs) async {
+  SharedPreferences.setMockInitialValues(prefs);
+  FlutterSecureStorage.setMockInitialValues({}); // no saved pumps
+  final appPrefs = await AppPrefs.load();
+  await t.pumpWidget(TankLinkApp(prefs: appPrefs));
+  expect(find.text('TankLink'), findsNothing); // still deciding
+  await t.pump();
+}
+
 void main() {
-  testWidgets('TankLink app builds', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await AppPrefs.load();
-    await tester.pumpWidget(TankLinkApp(prefs: prefs));
+  testWidgets('first launch opens on the welcome pages', (t) async {
+    await _startApp(t, {});
+    expect(find.text('Welcome to TankLink'), findsOneWidget);
+  });
+
+  testWidgets('after the welcome, the app opens on home', (t) async {
+    await _startApp(t, {'welcome_seen': true});
     expect(find.text('TankLink'), findsOneWidget);
   });
 }

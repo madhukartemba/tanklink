@@ -155,7 +155,7 @@ flutter build apk --release
 apksigner verify --print-certs tanklink_app/build/app/outputs/flutter-apk/app-release.apk | grep SHA-256
 ```
 
-`test/protocol_test.dart` checks every BLE byte layout against the firmware's; update it with any protocol change. The smoke test (`widget_test.dart`) currently fails offline: it pumps the full app, and the update checker's HTTP call gets a 400 in the test environment. That failure is not from your change.
+`test/protocol_test.dart` checks every BLE byte layout against the firmware's; update it with any protocol change. The smoke test (`widget_test.dart`) starts the whole app with in-memory stores (`SharedPreferences` and `FlutterSecureStorage` mocks). The app's first frame is `StartGate`'s blank page, so pump once more before looking for the welcome pages or home. Every test should pass; a failure is real.
 
 ## Release checklist (agents have got this wrong before)
 
