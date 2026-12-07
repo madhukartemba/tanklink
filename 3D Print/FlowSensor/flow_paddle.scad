@@ -36,10 +36,11 @@ pipe_od = 33.4;
 reed_at = 9;
 
 /* [Hidden] */
-// Fits: +0.2 mm snug (magnet, screws), +0.4 for the nuts (they are pressed
-// in), +0.3 mm moving (paddle on the axle, hub between the cheeks).
-// Clearance around the moving lever is 2 mm so dirt and scale can't jam it
-// (1.5 mm just in front of the tunnel).
+// Fits: +0.2 mm snug (magnet), +0.4 for the screws through the frame and for
+// the nuts (they are pressed in), +0.5 for the paddle turning on its screw.
+// The hub has 0.5 mm play each side between the cheeks. Clearance around the
+// moving lever is 2 mm so dirt and scale can't jam it (1.5 mm just in front
+// of the tunnel), 1.6 mm at its sides.
 $fn = 48;
 eps = 0.01;
 
@@ -52,20 +53,24 @@ reed_wall = 1.0;    // frame wall between the lever's path and the tunnel
 
 // Frame
 W = 28;             // frame thickness along Y
-slot_half = 6.3;    // half the gap the lever moves in
+slot_half = 6.8;    // half the gap the lever moves in. W/2 - slot_half is a
+                    // whole number of 0.2 mm layers, so the cheek faces
+                    // land on a layer line
 clamp_len = 36;
 // Axle and clamp bolt: M3 x 25 socket head screws (stainless) + M3 nuts.
 // The head sits flush in a pocket in the -Y face, the nut in a hex pocket in
-// the +Y face; the screw ends flush with the nut.
-axle_d_frame = 3.2; // snug (+0.2)
-axle_d_arm = 3.3;   // moving (+0.3)
+// the +Y face; the screw ends flush with the +Y face.
+axle_d_frame = 3.4; // +0.4: printed holes come out small
+axle_d_arm = 3.5;   // +0.5: the paddle turns on the screw, and its hole
+                    // prints lying down, so the top of it sags
 screw_len = 25;
 head_d = 6.0;       // socket head 5.5: clearance, the screw pulls it in
 head_h = 3;
 head_seat = -W / 2 + head_h;
 nut_af = 5.9;       // M3 nut 5.5 across flats: +0.4, pressed in by hand
 nut_h = 2.4;
-nut_seat = head_seat + screw_len - nut_h;
+nut_room = 0.5;     // extra depth: the pocket's ceiling is a bridge and sags
+nut_seat = W / 2 - nut_h - nut_room;
 mouth = 0.4;        // chamfer at the pocket mouths (first layers squash in)
 split_y = 0;        // the frame prints in two halves, split here
 bolt_x = -18;
@@ -80,7 +85,7 @@ neck_w = 6;         // narrower between the hub and the top: less weight
 back_x = T / 2;     // the back face
 face_x = back_x - Tb;   // the blade's face (pipe side)
 hub_d = 6;          // hub rings around the axle: the only part that
-hub_half = slot_half - 0.3; // touches the cheeks (0.3 play each side)
+hub_half = slot_half - 0.5; // touches the cheeks (0.5 play each side)
 blade_top = 11;     // blade starts this far below the axle
 blade_bot = -42;
 Bw = 24;            // blade width along Y

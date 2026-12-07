@@ -39,7 +39,7 @@ The gap between closing and opening means a paddle that wobbles in a weak jet do
 ### Flow
 
 - **Flow to close the switch:** roughly 8 L/min on ¾", 11 L/min on 1" and 14 L/min on 1¼". A domestic pump gives 30–100 L/min.
-- **Return:** the paddle weighs about 10 g. At the point where the switch opens, gravity's pull back is about 7× the axle's friction. That's the same as the earlier, thicker paddle: the blade is thinner but longer, and the lever is narrower above the axle, so less weight sits up there.
+- **Return:** the paddle weighs about 10 g, printed solid. At the point where the switch opens, gravity's pull back is about 7× the axle's friction. That's the same as the earlier, thicker paddle: the blade is thinner but longer, and the lever is narrower above the axle, so less weight sits up there.
 - **Splash:** a 4 mm rim runs along the top and both sides of the blade, open at the bottom. Water that would run up the blade or spray sideways leaves downward in one stream instead. This keeps the frame and the axle dry, so nothing grows there.
 
 All of this is calculated, not measured. Check it on the real pipe.
@@ -53,9 +53,9 @@ All of this is calculated, not measured. Check it on the real pipe.
 ## Printing
 
 - **PETG or ASA, black or another dark colour.** Not PLA: it softens in a sun-heated tank. A dark part lets no light through, so algae can't grow on it.
-- 0.2 mm layers, 4 walls, 40% infill. **No supports.**
-- **Frame A and Frame B** are the two halves of the frame, split down the middle. Each lies on its outer face as exported. The tunnel and the paddle's cavity are open grooves in the top face. The only bridges are the small ceilings over the screw-head and nut pockets.
-- **Paddle:** lies on its back as exported, **100% infill**. The return force counts on a solid blade. The rim prints as a plain upright wall.
+- 0.2 mm layers, 4 walls. **No supports.**
+- **Frame A and Frame B:** 40% infill. They are the two halves of the frame, split down the middle. Each lies on its outer face as exported. The tunnel and the paddle's cavity are open grooves in the top face. The only bridges are the small ceilings over the screw-head and nut pockets. The nut pockets are 0.5 mm deeper than the nuts, so a sagging ceiling doesn't stop a nut going in.
+- **Paddle: 100% infill.** It lies on its back as exported. The weight below the axle swings it back, and the magnet above the axle weighs the same whatever the infill. At 10% infill it weighs about 6 g and pulls back from the stop with a quarter of a solid paddle's force (a third at 20%), so it can stay pushed out. The rim prints as a plain upright wall.
 
 ### The magnet goes in during the print
 
@@ -71,7 +71,7 @@ The magnet lies in a closed pocket in the lever top. The printer pauses so you c
 
 | Part | Notes |
 | --- | --- |
-| 2 × M3 × 25 socket head screw + M3 nut, **stainless (SS304 / A2)** | One is the axle, the other bolts the halves together at the clamp. The heads sit flush in round pockets in Frame A, the nuts in hex pockets in Frame B (5.9 mm, chamfered mouth). The screws end flush with the nuts. A plain steel axle will rust and the paddle will stick. |
+| 2 × M3 × 25 socket head screw + M3 nut, **stainless (SS304 / A2)** | One is the axle, the other bolts the halves together at the clamp. The heads sit flush in round pockets in Frame A, the nuts in hex pockets in Frame B (5.9 mm, chamfered mouth). The screws end flush with Frame B's face. A plain steel axle will rust and the paddle will stick. |
 | 8 × 3 mm N52 disc magnet, axially magnetised | Printed into the paddle. The numbers above are for this magnet. A weaker one (N35, 8 × 2) would close the switch later or not at all. |
 | Glass reed switch, normally open, 2 × 14 mm (10–15 AT) | The same kind as the bench test. |
 | 2-core cable, round, **at most 4.5 mm across** | The reed slides into a 6 mm tunnel on it. |
@@ -100,7 +100,7 @@ Hold each lead with pliers right next to the glass while you cut or bend it, so 
    - Press the two nuts into Frame B's hex pockets.
    - Put Frame B on Frame A.
    - Put threadlocker on both screws, push them in from Frame A's side, and tighten until the heads are flush.
-   - Check that the paddle swings freely: only the thin rings around the axle touch the frame.
+   - Check that the paddle swings freely and drops back from the stop on its own: only the thin rings around the axle touch the frame. If it stays out, it's rubbing or too light (printed below 100% infill).
 2. **Slide the reed in:** push it, front lead first, into the round hole near the top of the frame's back face, until it stops at the tunnel's closed end.
 3. **Test** with a multimeter across the cable:
    - Open with the paddle hanging.
@@ -115,8 +115,8 @@ Hold each lead with pliers right next to the glass while you cut or bend it, so 
 
 ## Not getting stuck (it isn't serviced once fitted)
 
-- A stainless axle. Only two thin rings around the axle touch the frame, with 0.3 mm play each side, so a little scale can't bind large faces.
-- 2 mm clearance everywhere else around the lever (1.5 mm just in front of the tunnel). The cavity is open at the bottom, so dirt falls out.
+- A stainless axle in a loose hole (3.5 mm for the 3 mm screw). Only two thin rings around the axle touch the frame, with 0.5 mm play each side, so a little scale can't bind large faces.
+- 2 mm clearance around the lever's edges (1.5 mm just in front of the tunnel) and 1.6 mm at its sides. The cavity is open at the bottom, so dirt falls out.
 - The magnet is sealed in plastic. The reed is sealed in the tunnel.
 - The rim keeps spray off the axle and the frame.
 
