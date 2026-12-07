@@ -1,81 +1,128 @@
 # Flow paddle (inlet flow sensor)
 
-A solid paddle hangs just in front of the tank's inlet pipe. While the pump runs, the jet pushes it forward and it closes a reed switch. It gives the tank sensor's second float input a plain on/off "water is arriving" signal, with no power and nothing in the pipe.
+A paddle hangs just in front of the tank's inlet pipe. While the pump runs, the jet pushes it forward, and a magnet in its lever closes a reed switch that sits in a tunnel inside the frame. It gives the tank sensor's second float input a plain on/off "water is arriving" signal, with no power and nothing inside the pipe.
 
-For an inlet pipe that **enters the tank horizontally**.
+For an inlet pipe that **enters the tank horizontally**. One set of parts fits pipes from about 21 to 48 mm outer diameter (½" to 1½"). It is made for a 1" pipe.
 
 | No flow | Water flowing |
 | --- | --- |
 | ![rest](flow_paddle_rest.png) | ![flowing](flow_paddle_flowing.png) |
+| ![section, no flow](flow_paddle_section_0.png) | ![section, flowing](flow_paddle_section_40.png) |
+
+The bottom row is cut through the middle. The red block is the magnet, seen edge-on. The reed lies in the tunnel that runs from just behind the magnet's stop out of the back of the frame.
 
 ## How it works
 
-- The frame is zip-tied on top of the pipe, flush with its end. The paddle hangs on an M3 axle with its face 6 mm in front of the outlet.
-- The jet pushes the blade forward until the lever hits a stop at 35°. The magnet in the lever above the axle swings back under the reed switch, which is sealed in the frame, and the contact **closes**.
-- When the flow stops, gravity swings the paddle back to hanging straight down, and the contact **opens**.
-- Water dripping off the pipe end after the pump stops falls straight down and misses the paddle, so the switch opens at once.
+- The frame is clamped on top of the pipe, flush with its end. The paddle hangs on an M3 axle with its face 8 mm in front of the outlet.
+- The jet pushes the blade forward until the lever hits a stop at 40°. The magnet at the top of the lever swings back toward the closed end of the tunnel, and the reed's contact **closes**.
+- When the flow stops, gravity swings the paddle back and the contact **opens**.
 
 It's a **normally-open dry contact, closed while water flows**. With no flow it draws no current. While the pump runs it draws about 70 µA through the input's pull-up.
 
-**How much flow it needs:** the force from the jet grows with the square of the flow. The blade covers about ¾ of the jet's width and all of its height.
-- On a 1" pipe it swings fully from roughly **8–10 L/min**. A domestic pump gives 30–100 L/min, which pins it hard against the stop.
-- At full pump flow the push is about 50× what gravity needs, so it doesn't flutter.
+### The magnet and the reed
 
-These are estimates; check them on the real pipe.
+On the bench, an 8 × 3 N52 magnet with its edge toward the middle of a 2 × 14 mm reed closed it at about 12 mm and let it go at about 16 mm (from the magnet's centre). With its flat face toward the middle of the glass it did nothing: the field then magnetises both blades the same way, so they don't pull together.
 
-**Strength:** the paddle is one solid 8 mm plate and the frame is a solid block. There are no thin walls.
+In the sensor the magnet lies flat in the lever. At the stop, its face points straight down the tunnel at the end of the reed, which is the strongest way round. The field at the reed only grows as the paddle swings out, so there's no dead spot and no second "on" position.
+
+The reed slides in the tunnel on its cable. Pushed all the way in is the normal setting. For a reed like the bench one:
+
+| Paddle | Reed |
+| --- | --- |
+| Hanging | Open: the field is about 3× below the point where it lets go |
+| Swinging out, about 33° | Closes |
+| At the stop, 40° | Closed: about 2× the field it needs |
+| Swinging back, about 23° | Opens |
+
+The gap between closing and opening means a paddle that wobbles in a weak jet doesn't make the switch chatter. Each millimetre the reed is pulled back cuts the field at the stop by about a fifth. A reed up to about 1.5× less sensitive than the bench one still closes, just later in the swing.
+
+### Flow
+
+- **Flow to close the switch:** roughly 8 L/min on ¾", 11 L/min on 1" and 14 L/min on 1¼". A domestic pump gives 30–100 L/min.
+- **Return:** the paddle weighs about 10 g. At the point where the switch opens, gravity's pull back is about 7× the axle's friction. That's the same as the earlier, thicker paddle: the blade is thinner but longer, and the lever is narrower above the axle, so less weight sits up there.
+- **Splash:** a 4 mm rim runs along the top and both sides of the blade, open at the bottom. Water that would run up the blade or spray sideways leaves downward in one stream instead. This keeps the frame and the axle dry, so nothing grows there.
+
+All of this is calculated, not measured. Check it on the real pipe.
 
 ## Which files to print
 
-Pick the set nearest your pipe's **outer** diameter. The V clamp tolerates a few mm either way.
-
-| Pipe OD | Typical pipe | Files |
-| --- | --- | --- |
-| 21.3 | ½" PVC / GI, ¾" CPVC (22.2) | `FrameA_D21`, `FrameB_D21`, `Paddle_D21` |
-| 26.7 | ¾" PVC / GI, 1" CPVC (28.6) | `FrameA_D26`, `FrameB_D26`, `Paddle_D26` |
-| 33.4 | 1" PVC / GI | `FrameA_D33`, `FrameB_D33`, `Paddle_D33` |
-| 42.2 | 1¼" PVC / GI | `FrameA_D42`, `FrameB_D42`, `Paddle_D42` |
-
-For any other size, open `flow_paddle.scad` in OpenSCAD, set `pipe_od`, set `part` to `frame_a`, `frame_b` or `paddle`, and export STL. `part = "assembly"` with `flowing = true` shows it pushed.
+`stl/FrameA.stl`, `stl/FrameB.stl`, `stl/Paddle.stl`. To change something, open `flow_paddle.scad` in OpenSCAD:
+- Set `part` to `frame_a`, `frame_b` or `paddle` and export STL.
+- `part = "assembly"` with `flowing = true` shows the paddle pushed; `pipe_od` changes the pipe shown.
 
 ## Printing
 
-- **PETG or ASA.** Not PLA: it softens in a sun-heated tank.
-- 0.2 mm layers, 4 walls, 40% infill. Use 100% infill for the paddle: a heavier paddle returns more firmly.
-- **Frame A and Frame B** are the two halves of the frame, split down the middle. Each lies on its outer face as exported, with its half of the paddle's cavity, the reed tub and the cable channel open on top. No supports: the only bridges are the small round ceilings over the screw-head and nut pockets.
-- In one piece, the frame would need supports inside the paddle's cavity, the reed tub and the cable tunnel, and they couldn't be removed.
-- **Paddle:** lies flat as exported, no supports.
+- **PETG or ASA, black or another dark colour.** Not PLA: it softens in a sun-heated tank. A dark part lets no light through, so algae can't grow on it.
+- 0.2 mm layers, 4 walls, 40% infill. **No supports.**
+- **Frame A and Frame B** are the two halves of the frame, split down the middle. Each lies on its outer face as exported. The tunnel and the paddle's cavity are open grooves in the top face. The only bridges are the small ceilings over the screw-head and nut pockets.
+- **Paddle:** lies on its back as exported, **100% infill**. The return force counts on a solid blade. The rim prints as a plain upright wall.
+
+### The magnet goes in during the print
+
+The magnet lies in a closed pocket in the lever top. The printer pauses so you can drop it in, then prints over it.
+
+1. In Cura: **Extensions → Post Processing → Modify G-Code → Add a script → Pause at height**.
+2. Set **Pause at: Layer Number** and **Pause Layer: 30**. That is the last layer printed before the pause; Cura counts from 0. With 0.2 mm layers it ends at 6.2 mm.
+3. In the preview, check that the pocket in the lever top is open and full depth (8.2 mm across, 3.2 mm deep) when the pause comes, and that the next layer starts covering it. If your first layer isn't 0.2 mm, pick the layer that does this.
+4. When it pauses, put a dab of superglue in the pocket and press the magnet in flat. Either face can be up. The glue stops it from jumping to the nozzle.
+5. Resume. The printer covers the magnet with 0.8 mm of plastic.
 
 ## Parts
 
 | Part | Notes |
 | --- | --- |
-| 2 × M3 × 25 socket head screw + M3 nut, **stainless (SS304 / A2)** | One is the axle, the other bolts the two frame halves together at the clamp; together they also line the halves up. Heads sit flush in round pockets in half A, nuts in hex pockets in half B; the screws end flush with the nuts. A plain steel axle will rust in the tank and the paddle will stick. |
-| 8 mm disc magnet, 2 or 3 mm thick, axially magnetised | Stands upright in the slot at the top of the lever, flat faces toward and away from the pipe. The slot fits an 8 × 3; an 8 × 2 is held by the epoxy. If the reed stays closed with the paddle hanging, the magnet is too strong: try the 8 × 2, or a 6 × 3. |
-| Glass reed switch, normally open, ~14 mm glass body | The common 2 × 14 mm type (10–15 AT) |
-| 2-core cable, Ø ≤ 4.5 mm | Runs through the frame to the tank sensor |
-| Epoxy (5-minute is fine) | Seals the reed switch and the magnet |
-| 2 zip ties (≤ 8 mm wide) or thin hose clips | Clamp |
+| 2 × M3 × 25 socket head screw + M3 nut, **stainless (SS304 / A2)** | One is the axle, the other bolts the halves together at the clamp. The heads sit flush in round pockets in Frame A, the nuts in hex pockets in Frame B (5.9 mm, chamfered mouth). The screws end flush with the nuts. A plain steel axle will rust and the paddle will stick. |
+| 8 × 3 mm N52 disc magnet, axially magnetised | Printed into the paddle. The numbers above are for this magnet. A weaker one (N35, 8 × 2) would close the switch later or not at all. |
+| Glass reed switch, normally open, 2 × 14 mm (10–15 AT) | The same kind as the bench test. |
+| 2-core cable, round, **at most 4.5 mm across** | The reed slides into a 6 mm tunnel on it. |
+| Thin heat-shrink, about 1.5 mm | Over the back solder joint |
+| Thin-wall heat-shrink, about 6 mm (2:1) | The sleeve that holds the reed, the joints and the cable end together. Not the thick glue-lined kind: it won't fit the tunnel. |
+| **Neutral-cure** silicone | Seals the tunnel's mouth. Not the vinegar-smelling (acetoxy) kind: its acid corrodes solder and copper. |
+| Superglue, threadlocker (or nail polish) | Magnet, screws |
+| 2 stainless hose clamps (≤ 8 mm wide), or zip ties | Clamp to the pipe. Zip ties go brittle in sunlight after a few years. |
+
+## The reed on its cable
+
+The reed slides in the tunnel on its cable, so the reed, both joints and the end of the cable become one slim piece, at most about 5 mm across anywhere.
+
+Hold each lead with pliers right next to the glass while you cut or bend it, so the glass doesn't crack.
+
+1. **Front lead** (the end that goes toward the magnet): cut it to 2 mm and leave it straight. It carries the magnet's field into the reed.
+2. **Back lead:** cut it to about 4 mm.
+3. Strip both cores of the cable. Slide the 1.5 mm heat-shrink onto one core, solder that core to the back lead in a straight line, and shrink the tube over the joint.
+4. Lay the other core along the glass so its bare end reaches the front lead, and solder it there. Keep this joint small: the front end goes into the narrow tip of the tunnel.
+5. Slide the sleeve over everything, from the tip of the front lead to about 1 cm onto the cable's sheath, and shrink it.
 
 ## Assembly
 
-1. **Magnet:** put a drop of epoxy in the slot at the top of the lever and push the magnet in **upright**, with its flat faces toward and away from the pipe. Either face can point to the pipe: a reed switch doesn't care about polarity. Cover it with epoxy.
-2. **Frame, cable and axle:** lay the cable in the channel in half A, from the back of the clamp up into the reed tub, leaving about 3 cm of cable sticking out of the tub. Lay the paddle's hub in A's cavity, lined up with the axle hole. Put half B on top. Push the two M3 nuts into B's hex pockets. Put a drop of threadlocker (or nail polish) on the end of each M3 × 25 screw, push them in from A's round pockets, and tighten until the heads are flush. The paddle turns on the axle screw and should swing freely: the hub has 0.3 mm of play each side.
-3. **Reed:** solder the cable to the reed's leads (bend the leads ≥ 2 mm from the glass, holding the lead with pliers between the bend and the glass). Lay the reed in the tub, which is open on top: flat on the floor, **along the tub**, with the glass centred on the tub's middle. Check with a multimeter that it closes when you push the paddle to its stop and opens when it hangs, then fill the tub with epoxy. The epoxy also seals the seam between the halves there.
+1. **Close up the frame** (the reed goes in afterwards):
+   - Lay the paddle's hub in Frame A's cavity, over the axle hole.
+   - Press the two nuts into Frame B's hex pockets.
+   - Put Frame B on Frame A.
+   - Put threadlocker on both screws, push them in from Frame A's side, and tighten until the heads are flush.
+   - Check that the paddle swings freely: only the thin rings around the axle touch the frame.
+2. **Slide the reed in:** push it, front lead first, into the round hole near the top of the frame's back face, until it stops at the tunnel's closed end.
+3. **Test** with a multimeter across the cable:
+   - Open with the paddle hanging.
+   - Closed with the paddle pushed to its stop.
+   - Open again before the paddle is halfway back.
 
-   When the paddle is pushed fully, the magnet ends up about 8 mm under the middle of the reed, with its axis (through the flat faces) running along the reed. A reed closes on a field along its length, so this is the strongest way to drive it.
-4. **Mount:** set the clamp on top of the pipe with its **front face flush with the pipe end**. Zip-tie it through the two slots. Make sure it sits on top: the paddle must hang straight down.
-5. **Check:** with a multimeter, the switch should read open when the paddle hangs and closed when you push it forward to its stop.
+   If it stays closed after the paddle swings back, pull the cable out 2 mm and test again. If it doesn't close at the stop even with the reed all the way in, the reed needs a stronger field than this magnet gives: use a more sensitive reed (a lower AT number).
+4. **Seal:** fill the tunnel's mouth around the cable with silicone. The tunnel slopes down toward the back, so tape the cable to the frame until the silicone has set, or the reed can slide back.
+5. **Mount:**
+   - Set the frame on top of the pipe with its front face flush with the pipe end, and clamp it through the two slots. It must sit on top so the paddle hangs straight down.
+   - Run the cable down the back of the frame and along the pipe, and tie it to the pipe. Leave a drip loop where it leaves the pipe.
+
+## Not getting stuck (it isn't serviced once fitted)
+
+- A stainless axle. Only two thin rings around the axle touch the frame, with 0.3 mm play each side, so a little scale can't bind large faces.
+- 2 mm clearance everywhere else around the lever (1.5 mm just in front of the tunnel). The cavity is open at the bottom, so dirt falls out.
+- The magnet is sealed in plastic. The reed is sealed in the tunnel.
+- The rim keeps spray off the axle and the frame.
 
 ## Other orientations
 
-This version relies on gravity to swing the paddle back, so the pipe has to be roughly horizontal (tilted up to about 20° is fine). A pipe that ends pointing down needs a spring.
-
-A magnet "spring" is a poor fit:
-- The force between two magnets changes very steeply with distance. It's strong near the stop and almost nothing across the rest of the swing, so it either holds the paddle shut or barely returns it.
-- The second magnet would sit close to the reed switch and could hold it closed.
-
-A small stainless torsion spring on the axle gives an even pull across the whole swing. That's the way to go if a down-pointing version is needed.
+This version relies on gravity to swing the paddle back, so the pipe has to be roughly horizontal (tilted up to about 20° is fine). A pipe that ends pointing down would need a spring. A small stainless torsion spring on the axle gives an even pull across the whole swing; a magnet "spring" doesn't, because the pull between magnets changes too steeply with distance.
 
 ## Wiring
 
