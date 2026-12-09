@@ -81,4 +81,4 @@ The release list is cached for 10 minutes, and the pump's "latest firmware" answ
 
 ## Landing page (`GET /`)
 
-`public/index.html` is a static page (what TankLink is, plus a Download button that links to `/app`). `[assets]` in `wrangler.toml` serves it; paths with no file in `public/` (`/app`, `/pump`, `/.well-known/assetlinks.json`, `/v1/*`, `/health`) still reach `src/index.js`. It goes live with `npx wrangler deploy`.
+`public/index.html` is a static page (what TankLink is, plus a Download button that links to `/app`). On Android the button becomes an `intent://` link to `/pump` for the package `com.tanklink.tanklink`: it opens the app when it is installed, and goes to `/app` (the APK) when it isn't. A plain `/pump` link wouldn't do this, because Chrome keeps a tapped link that goes to the same site in the browser. `[assets]` in `wrangler.toml` serves it; paths with no file in `public/` (`/app`, `/pump`, `/.well-known/assetlinks.json`, `/v1/*`, `/health`) still reach `src/index.js`. It goes live with `npx wrangler deploy`.

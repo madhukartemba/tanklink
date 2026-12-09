@@ -146,5 +146,17 @@ footer{padding:36px 0}
 
 <footer>Open source on <a href="https://github.com/madhukartemba/tanklink">GitHub</a></footer>
 </div>
+<script>
+// On Android the Download buttons open the app's /pump link when TankLink is
+// installed, and download the APK (/app) when it isn't. A plain /pump link
+// would stay in the browser: Chrome doesn't hand a link on the same site to
+// an app. The host must match the app's intent filter (AndroidManifest.xml).
+if (/Android/i.test(navigator.userAgent)) {
+  var fallback = encodeURIComponent(location.origin + "/app");
+  document.querySelectorAll('a[href="/app"]').forEach(function (a) {
+    a.href = "intent://tanklink.madhukartemba.in/pump#Intent;scheme=https;package=com.tanklink.tanklink;S.browser_fallback_url=" + fallback + ";end";
+  });
+}
+</script>
 </body>
 </html>
