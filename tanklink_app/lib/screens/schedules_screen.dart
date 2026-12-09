@@ -6,6 +6,8 @@ import '../ble/tanklink_uuids.dart';
 import '../util/format.dart';
 import '../util/error_text.dart';
 import '../util/haptics.dart';
+import '../help/help_button.dart';
+import '../help/help_topics.dart';
 
 class SchedulesScreen extends StatefulWidget {
   const SchedulesScreen({super.key});
@@ -128,7 +130,10 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
         ready && session.schedules.length < TankLinkUuids.schedMax && !_busy;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Schedules')),
+      appBar: AppBar(
+        title: const Text('Schedules'),
+        actions: const [HelpButton(Help.schedulesOrAutoFill)],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [

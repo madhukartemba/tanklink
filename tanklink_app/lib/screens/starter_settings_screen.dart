@@ -7,6 +7,9 @@ import '../util/format.dart';
 import '../util/nav.dart';
 import '../util/error_text.dart';
 import '../util/haptics.dart';
+import '../help/help_button.dart';
+import '../help/help_topics.dart';
+import 'wiring/wiring_guide_screen.dart';
 
 class StarterSettingsScreen extends StatefulWidget {
   const StarterSettingsScreen({super.key});
@@ -84,6 +87,15 @@ class _StarterSettingsScreenState extends State<StarterSettingsScreen> {
             'matches your panel, then confirm.',
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => openWiringGuide(context, fromStarter: true),
+              icon: const Icon(Icons.cable_rounded, size: 18),
+              label: const Text('Which one do I have? Wiring guide'),
+            ),
+          ),
           if (session.pumpOn) ...[
             const SizedBox(height: 8),
             Text(
@@ -94,16 +106,18 @@ class _StarterSettingsScreenState extends State<StarterSettingsScreen> {
           const SizedBox(height: 16),
           _StarterOption(
             selected: _draftType == TankLinkUuids.starterNone,
-            title: 'Not configured',
-            subtitle: 'App on/off only',
+            title: starterName(TankLinkUuids.starterNone),
+            subtitle: 'Switches nothing. Only for before it is wired.',
             onTap: typeLocked
                 ? null
                 : () => setState(() => _draftType = TankLinkUuids.starterNone),
           ),
           _StarterOption(
             selected: twoButton,
-            title: 'Two-button starter',
-            subtitle: 'Presses the Start and Stop buttons',
+            title: starterName(TankLinkUuids.starterTwoButton),
+            subtitle:
+                'A starter with Start and Stop buttons: DOL, star-delta or a '
+                'submersible panel. TankLink presses them for you.',
             onTap: typeLocked
                 ? null
                 : () => setState(
@@ -112,8 +126,10 @@ class _StarterSettingsScreenState extends State<StarterSettingsScreen> {
           ),
           _StarterOption(
             selected: singlePhase,
-            title: 'Single-phase MCB starter',
-            subtitle: 'Relay 1 stays on while the pump runs',
+            title: starterName(TankLinkUuids.starterSinglePhase),
+            subtitle:
+                'A motor turned on with only an MCB. Relay 1 switches a '
+                'contactor and stays on while the pump runs.',
             onTap: typeLocked
                 ? null
                 : () => setState(
@@ -122,37 +138,19 @@ class _StarterSettingsScreenState extends State<StarterSettingsScreen> {
           ),
           if (singlePhase) ...[
             const SizedBox(height: 12),
-            Text(
-              'Wiring help',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            const _WiringSummary(
+              type: TankLinkUuids.starterSinglePhase,
+              text:
+                  'Relay 1 (COM and NO) switches the coil of a contactor after '
+                  'the MCB. The contactor carries the motor. Relay 2 is not '
+                  'used.',
             ),
-            const SizedBox(height: 12),
-            _WiringCard(
-              title: 'Relay 1',
-              body:
-                  'Relay 1 is closed while the pump runs and open when it is off. '
-                  'Relay 2 is not used.\n\n'
-                  'Use relay 1 (COM and NO) to switch the coil of a contactor placed '
-                  'after the MCB. The contactor carries the motor current.',
-            ),
-            const SizedBox(height: 10),
-            _WiringCard(
-              title: 'How it works',
-              body:
-                  'Turn on → relay 1 closes and stays closed.\n'
-                  'Turn off → relay 1 opens.\n'
-                  'Power cut or restart → relay 1 opens, and the pump stays off '
-                  'until it is started again.\n'
-                  'During an update or setup → the pump stops and will not start.',
-            ),
-            const SizedBox(height: 10),
-            const _DangerNote(),
           ],
           if (twoButton) ...[
             const SizedBox(height: 12),
-            Text(
-              'Press length',
+            TitleWithHelp(
+              title: 'Press length',
+              topic: Help.pressLength,
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
@@ -220,54 +218,12 @@ class _StarterSettingsScreenState extends State<StarterSettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              'Wiring help',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            const _WiringSummary(
+              type: TankLinkUuids.starterTwoButton,
+              text:
+                  'Relay 1 (COM and NO) joins across the Start button. Relay 2 '
+                  '(COM and NC) goes in line with the Stop button.',
             ),
-            const SizedBox(height: 6),
-            Text(
-              'On a common motor panel, Start is open until pressed and Stop is '
-              'closed until pressed. A holding contact keeps the motor running '
-              'after Start is let go. The app only presses those two buttons for you.',
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            _WiringCard(
-              title: 'Start connection (relay 1)',
-              body:
-                  'Use a switch that is open when the app is not pressing it.\n\n'
-                  'Wire it across the same two terminals as the panel’s Start button.\n\n'
-                  'When the app presses Start, the switch closes, just like pushing '
-                  'the button. The panel’s holding contact keeps the motor running '
-                  'after the press ends.',
-            ),
-            const SizedBox(height: 10),
-            _WiringCard(
-              title: 'Stop connection (relay 2)',
-              body:
-                  'Use a switch that is closed when the app is not pressing it. '
-                  'Some two-way switches work this way; a switch that is only open '
-                  'when idle will not work for Stop.\n\n'
-                  'Wire it in series with the panel’s Stop button, so it can open '
-                  'the same circuit.\n\n'
-                  'When the app is not pressing Stop, the switch stays closed and the '
-                  'motor can run. When the app presses Stop, the switch opens, just '
-                  'like pushing the button.\n\n'
-                  'Do not wire it in a way that is open when idle, or the motor could '
-                  'never keep running. Do not wire it in parallel with the Stop button.',
-            ),
-            const SizedBox(height: 10),
-            _WiringCard(
-              title: 'How it works',
-              body:
-                  'Turn on → the app presses Start (relay 1).\n'
-                  'Turn off → the app presses Stop (relay 2).\n'
-                  'When the pump restarts → it presses Stop first, for safety.\n'
-                  'During an update or setup → the pump stops and will not start.',
-            ),
-            const SizedBox(height: 10),
-            const _DangerNote(),
           ],
         ],
       ),
@@ -282,32 +238,6 @@ class _StarterSettingsScreenState extends State<StarterSettingsScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : Text(dirty ? 'Confirm & save' : 'Done'),
-        ),
-      ),
-    );
-  }
-}
-
-class _DangerNote extends StatelessWidget {
-  const _DangerNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Text(
-        'Working with motor power is dangerous. Turn off the power before '
-        'wiring. Only connect the low-voltage control side, and never run '
-        'the motor’s power through the TankLink board.',
-        style: TextStyle(
-          color: scheme.onErrorContainer,
-          fontSize: 13,
-          height: 1.35,
         ),
       ),
     );
@@ -381,40 +311,59 @@ class _StarterOption extends StatelessWidget {
   }
 }
 
-class _WiringCard extends StatelessWidget {
-  const _WiringCard({required this.title, required this.body});
+/// One line on how the chosen starter is wired, with the way into the guide.
+class _WiringSummary extends StatelessWidget {
+  const _WiringSummary({required this.type, required this.text});
 
-  final String title;
-  final String body;
+  final int type;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(14),
           ),
-          const SizedBox(height: 8),
-          Text(
-            body,
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 13,
-              height: 1.4,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Wiring',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                text,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => openWiringGuide(
+                    context,
+                    starterType: type,
+                    fromStarter: true,
+                  ),
+                  icon: const Icon(Icons.cable_rounded, size: 18),
+                  label: const Text('Steps and picture'),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        const WiringSafetyNote(text: WiringSafetyNote.short),
+      ],
     );
   }
 }

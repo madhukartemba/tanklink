@@ -29,6 +29,13 @@ String starterLabel(int type, int pulseMs) => switch (type) {
   _ => 'Not configured',
 };
 
+/// The starter setting's name, as the Starter screen lists it.
+String starterName(int type) => switch (type) {
+  TankLinkUuids.starterTwoButton => 'Two-button starter',
+  TankLinkUuids.starterSinglePhase => 'Single-phase MCB starter',
+  _ => 'Not configured',
+};
+
 /// Why a fill stopped, as a short phrase.
 String stopReasonLabel(int cause) => switch (cause) {
   TankLinkUuids.causeApp => 'Stopped in the app',

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../alerts/alerts_prompt.dart';
 import '../ble/pump_session.dart';
+import '../ble/tanklink_uuids.dart';
 import '../link/pump_link.dart';
 import '../update/app_self_update.dart';
 import '../update/home_update_banner.dart';
@@ -282,6 +283,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ],
                         if (linked && session.protocolMismatch) ...[
                           ProtocolMismatchBanner(session: session),
+                          const SizedBox(height: 8),
+                        ],
+                        if (ready &&
+                            session.settingsLoaded &&
+                            session.starterType ==
+                                TankLinkUuids.starterNone) ...[
+                          const StarterSetupBanner(),
                           const SizedBox(height: 8),
                         ],
                         if (ready && session.fillInterruption != null) ...[

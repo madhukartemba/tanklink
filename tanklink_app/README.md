@@ -18,6 +18,8 @@ Checks: `flutter analyze` and `flutter test`. Release builds: [`docs/app-release
 | `lib/screens/` | Home, pump list, add pump, settings, starter, schedules, tank pairing, error codes |
 | `lib/update/` | GitHub Releases lookup (highest semver per tag prefix), sha256 check, APK install, pump/tank BLE OTA |
 | `lib/widgets/` | Slide-to-start control |
+| `lib/help/` | The ⓘ help sheets next to settings, and their text |
+| `lib/screens/wiring/` | Wiring guide: which panel you have, steps and a picture for each starter type |
 
 Byte layouts: [`docs/PROTOCOL.md`](../docs/PROTOCOL.md).
 

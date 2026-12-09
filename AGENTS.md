@@ -76,6 +76,8 @@ App (`tanklink_app/lib/`):
 | `screens/settings/auto_fill_screen.dart`, `buzzer_screen.dart` | Auto-fill (tanks, allowed times, gap, live state) and the buzzer (events, sounds, quiet hours) |
 | `screens/`, `screens/home/`, `screens/settings/` | UI. One widget family per file. `settings/wifi_screen.dart` sets up the pump's Wi-Fi |
 | `util/format.dart` | Shared labels |
+| `help/` | The ⓘ next to settings: `HelpButton` / `TitleWithHelp` open a bottom sheet; every topic's text is in `help_topics.dart`. Add one where a setting's label and subtitle don't say what it does or when to change it |
+| `screens/wiring/` | Wiring guide (Settings, the Starter screen, and the home banner a pump shows while its starter is "Not configured"): one page per panel type with steps and a drawn picture. Its text must match what `relay_control.c` does with the relays |
 | `util/haptics.dart` | Vibration patterns named by event (`Haptic.pumpStart`, `toggleOn`, ...), played by `android/.../Haptics.kt` from vibrator primitives; `Haptics.toggle/pick/slide` wrap a control's callback. New switches, chips and sliders should use them |
 | `util/app_prefs.dart`, `screens/settings/app_settings_screen.dart` | This phone's settings: appearance (phone / light / dark) and vibration |
 | `glance/glance_bridge.dart` | Sends the selected pump's state to the home screen widget and Quick Settings tile (`PumpGlance.kt`, `PumpWidget.kt`, `PumpTile.kt`). The tile only opens the app: starting needs the slider |

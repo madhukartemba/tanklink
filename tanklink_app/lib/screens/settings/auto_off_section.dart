@@ -6,6 +6,8 @@ import '../../ble/tanklink_uuids.dart';
 import '../../util/format.dart';
 import '../../util/error_text.dart';
 import '../../util/haptics.dart';
+import '../../help/help_button.dart';
+import '../../help/help_topics.dart';
 
 /// Auto-off switch and duration for one tank. With several tanks a selector
 /// picks which tank is being edited; each tank keeps its own limit.
@@ -80,8 +82,9 @@ class _AutoOffSectionState extends State<AutoOffSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    session.multiTank ? 'Auto-off per tank' : 'Auto-off',
+                  TitleWithHelp(
+                    title: session.multiTank ? 'Auto-off per tank' : 'Auto-off',
+                    topic: Help.autoOff,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,

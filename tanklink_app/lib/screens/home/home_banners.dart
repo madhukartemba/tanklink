@@ -5,6 +5,8 @@ import '../../ble/tanklink_uuids.dart';
 import '../../diag/report_builder.dart';
 import '../add_pump_screen.dart';
 import '../report_problem_screen.dart';
+import '../starter_settings_screen.dart';
+import '../wiring/wiring_guide_screen.dart';
 
 /// Small "Report" link at the bottom of an error banner.
 class _ReportLink extends StatelessWidget {
@@ -193,6 +195,66 @@ class ProtocolMismatchBanner extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The pump's Starter is still "Not configured", as on a new pump: pressing
+/// start does nothing to the motor. Stays until a starter type is set.
+class StarterSetupBanner extends StatelessWidget {
+  const StarterSetupBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.electrical_services_outlined,
+                color: scheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Not connected to a motor yet. Wire TankLink to your '
+                  'starter, then set the starter type.',
+                  style: TextStyle(
+                    color: scheme.onSecondaryContainer,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => openWiringGuide(context),
+                child: const Text('Wiring guide'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StarterSettingsScreen(),
+                  ),
+                ),
+                child: const Text('Set starter'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

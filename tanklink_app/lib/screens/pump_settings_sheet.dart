@@ -29,6 +29,7 @@ import 'report_problem_screen.dart';
 import '../util/error_text.dart';
 import '../util/nav.dart';
 import 'settings/app_settings_screen.dart';
+import 'wiring/wiring_guide_screen.dart';
 
 Future<void> showPumpSettingsSheet(BuildContext context) {
   // Refresh release metadata when opening settings, unless it was checked
@@ -360,6 +361,14 @@ class _PumpSettingsSheetState extends State<_PumpSettingsSheet> {
               },
             ),
             const Divider(height: 28),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.cable_rounded),
+              title: const Text('Wiring guide'),
+              subtitle: const Text('Connect TankLink to your motor’s starter'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => openWiringGuide(context),
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.numbers_rounded),

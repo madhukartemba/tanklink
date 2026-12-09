@@ -7,6 +7,8 @@ import '../../ble/tanklink_uuids.dart';
 import '../../util/format.dart';
 import '../../util/snack.dart';
 import '../../util/haptics.dart';
+import '../../help/help_button.dart';
+import '../../help/help_topics.dart';
 
 /// Auto-fill: which tanks fill themselves, when they may, and what it is
 /// doing right now.
@@ -18,7 +20,10 @@ class AutoFillScreen extends StatelessWidget {
     final session = context.watch<PumpSession>();
     final info = session.autoFill;
     return Scaffold(
-      appBar: AppBar(title: const Text('Auto-fill')),
+      appBar: AppBar(
+        title: const Text('Auto-fill'),
+        actions: const [HelpButton(Help.schedulesOrAutoFill)],
+      ),
       body: !session.ready || info == null
           ? const Center(child: Text('Connect to the pump to change auto-fill'))
           : ListView(
@@ -46,7 +51,10 @@ class AutoFillScreen extends StatelessWidget {
                 const _SectionTitle('Allowed times'),
                 _TimesSection(session: session, info: info),
                 const SizedBox(height: 20),
-                const _SectionTitle('Wait between fills'),
+                const _SectionTitle(
+                  'Wait between fills',
+                  help: Help.autoFillGap,
+                ),
                 _GapSection(session: session, info: info),
                 const SizedBox(height: 20),
                 const _HowItWorks(),
@@ -112,21 +120,25 @@ Future<void> _save(
 );
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+  const _SectionTitle(this.text, {this.help});
 
   final String text;
+  final HelpTopic? help;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall?.copyWith(
+      color: Theme.of(context).colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final h = help;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: h == null
+          ? Text(text, style: style)
+          : TitleWithHelp(title: text, topic: h, style: style),
+    );
+  }
 }
 
 class _StatusCard extends StatelessWidget {

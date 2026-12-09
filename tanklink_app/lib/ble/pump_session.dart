@@ -67,6 +67,10 @@ class PumpSession extends ChangeNotifier {
   /// Auto-fill settings and what it is doing now; null until read.
   AutoFillInfo? autoFill;
   int ledBrightness = 70; // 1-100
+
+  /// True once this connection has read the pump's settings (starter, LED,
+  /// ...). Until then those fields hold defaults or another pump's values.
+  bool settingsLoaded = false;
   int starterType = TankLinkUuids.starterNone;
   int relayPulseMs = TankLinkUuids.relayPulseMsDefault;
 
@@ -1331,6 +1335,7 @@ class PumpSession extends ChangeNotifier {
 
   void _applySettings(PumpSettings? s) {
     if (s == null) return;
+    settingsLoaded = true;
     runSeconds = s.runSeconds;
     ledBrightness = s.ledBrightness;
     starterType = s.starterType;
@@ -2413,6 +2418,7 @@ class PumpSession extends ChangeNotifier {
     _autoFillNotifySub = null;
     buzzer = null;
     autoFill = null;
+    settingsLoaded = false;
     otaState = TankLinkUuids.otaStIdle;
     otaOffset = 0;
     pumpNotice = null;

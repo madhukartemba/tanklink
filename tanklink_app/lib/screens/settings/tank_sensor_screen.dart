@@ -9,6 +9,8 @@ import '../../ble/tanklink_uuids.dart';
 import 'battery_chart.dart';
 import 'update_tiles.dart';
 import '../../util/haptics.dart';
+import '../../help/help_button.dart';
+import '../../help/help_topics.dart';
 
 String _err(Object e) => errorMessage(e);
 
@@ -129,7 +131,11 @@ class TankSensorScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           if (session.multiTank) ...[
-            Text('Fill which tank', style: text.titleMedium),
+            TitleWithHelp(
+              title: 'Fill which tank',
+              topic: Help.fillWhichTank,
+              style: text.titleMedium,
+            ),
             const SizedBox(height: 2),
             Text(
               'Set the valve or lever to the same tank. Only this tank stops '
@@ -460,7 +466,11 @@ class TankSensorDetailScreen extends StatelessWidget {
               ),
             ),
           const Divider(height: 28),
-          Text('Second float', style: text.titleMedium),
+          TitleWithHelp(
+            title: 'Second float',
+            topic: Help.secondFloat,
+            style: text.titleMedium,
+          ),
           const SizedBox(height: 4),
           RadioGroup<int>(
             groupValue: sensor.mode,
