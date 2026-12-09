@@ -47,6 +47,7 @@ cp tanklink_app/build/app/outputs/flutter-apk/app-release.apk /tmp/TankLink.apk
 2. Attach:
    - **`TankLink.apk`** (release-signed APK)
    - **`app-manifest.json`** from `tanklink_app/build/app-manifest.json`
+   - **`TankLinkDemo.apk`**: the demo app (`flutter build apk --release -t lib/main_demo.dart`; pretend pumps, installs next to the real app). The app's update check and the install QR only look for `TankLink.apk`. Newest demo: `https://github.com/madhukartemba/tanklink/releases/latest/download/TankLinkDemo.apk`
 3. Mark as **latest** production release (not draft/prerelease).
 
 ### Install QR code

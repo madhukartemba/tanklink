@@ -78,12 +78,14 @@ App (`tanklink_app/lib/`):
 | `util/format.dart` | Shared labels |
 | `help/` | The ⓘ next to settings: `HelpButton` / `TitleWithHelp` open a bottom sheet; every topic's text is in `help_topics.dart`. Add one where a setting's label and subtitle don't say what it does or when to change it |
 | `screens/wiring/` | Wiring guide (Settings, the Starter screen, and the home banner a pump shows while its starter is "Not configured"): one page per panel type with steps and a drawn picture. Its text must match what `relay_control.c` does with the relays |
+| `screens/setup_screen.dart` | Set-up steps a new pump needs (motor wiring and starter type, tank sensor, Wi-Fi, alerts): opened after adding a pump and from the pump's settings. The welcome pages also open the wiring guide |
 | `util/haptics.dart` | Vibration patterns named by event (`Haptic.pumpStart`, `toggleOn`, ...), played by `android/.../Haptics.kt` from vibrator primitives; `Haptics.toggle/pick/slide` wrap a control's callback. New switches, chips and sliders should use them |
 | `util/app_prefs.dart`, `screens/settings/app_settings_screen.dart` | This phone's settings: appearance (phone / light / dark) and vibration |
 | `glance/glance_bridge.dart` | Sends the selected pump's state to the home screen widget and Quick Settings tile (`PumpGlance.kt`, `PumpWidget.kt`, `PumpTile.kt`). The tile only opens the app: starting needs the slider |
 | `util/water_use.dart`, `screens/usage_screen.dart` | Water and power: litres, energy and cost from run time (unit tested) and the charts. Flow, power, price and the 200-fill history all live on the pump |
 | `diag/` | App log (`app_log.dart`), report text and redaction (`report_builder.dart`, unit tested), sending and offline queue (`report_sender.dart`) |
 | `screens/report_problem_screen.dart` | Report a problem; opened from Settings, error banners and failed updates |
+| `main_demo.dart`, `demo/`, `util/demo_mode.dart` | The **demo app** ("TankLink Demo", `com.tanklink.tanklink.demo`): the real app on pretend pumps and tank sensors. `demo/sim/` is a Dart copy of the firmware's rules (`pump_sim.dart`, `pump_api.dart` mirror `pump_api.c` and friends; `tank_sensor_sim.dart` the tank), `demo/ble/demo_ble.dart` stands in for Bluetooth (a `FlutterBluePlusPlatform`), `demo/wifi/demo_wifi.dart` serves the Wi-Fi API on `127.0.0.x`, `demo/demo_world.dart` holds and saves the pretend world, `demo/demo_panel.dart` is the "DEMO" tab (buttons, power, tank levels, range) |
 
 ## Shared contracts — change all copies together
 
@@ -103,6 +105,7 @@ These values are duplicated by hand. There is no codegen. If you change one, cha
 | Wi-Fi transport framing, tags, status codes | `pump_node/main/pump_wifi_api.c` | — | `tanklink_app/lib/link/wifi_link.dart` (covered by `test/wifi_link_test.dart`, same vectors as `scripts/wifi_api_check.py`) |
 | Update request (`GET /v1/firmware/pump/latest`, `.../download/<ver>.bin`) | `pump_node/main/pump_update_http.c` | — | `report_worker/src/index.js` |
 | Protocol versions | `TANKLINK_PROTO_MAJOR/MINOR` in `tanklink_uuid.h` | same names in `tanklink_ble_uuid.h` | `TankLinkUuids.protoMajor` |
+| What the pump and tank do (payloads, start/stop rules, pairing, alerts, auto-fill, Wi-Fi, updates) | all of `pump_node/main/` | `tank_node/main/` | the demo's copy in `tanklink_app/lib/demo/sim/` (`test/demo_test.dart` runs it through the app's parsers, Wi-Fi link and session) |
 
 Versioning rule (details in [`docs/PROTOCOL.md`](docs/PROTOCOL.md#versioning)):
 
@@ -210,6 +213,8 @@ A fill cut short by a power cut or restart is detected by `pump_runlog.c` (a "ru
 ## Testing reality
 
 There is no hardware-in-the-loop setup. Firmware changes can be compile-checked, but behaviour needs real boards. Say so in your summary rather than claiming it was tested. For the app, `flutter analyze` and `flutter test` are the automated checks.
+
+The **demo app** runs the real app on pretend pumps (no hardware, any phone; it installs next to the real app): `flutter run -t lib/main_demo.dart`, or `flutter build apk --release -t lib/main_demo.dart` (the Gradle file gives a `main_demo.dart` build the `.demo` id, the "TankLink Demo" name and no App Links). It only proves the app against the demo's copy of the firmware, so a firmware change that the app depends on must be copied into `lib/demo/sim/` too. Not copied: alerts with the app closed (the Android background scan), mDNS, real sounds (the panel shows the last one), the pump's overnight self-install and the firmware signature check.
 
 On this Mac you can flash the pump over USB (`idf.py -p /dev/cu.usbmodem2101 flash`) and install on the Android phone over wireless adb (`adb install -r`; give it a timeout, it can hang if the phone is locked). A release-signed APK installs over a released app; a debug build does not (different key). Debug builds have a "Test update over Wi-Fi" button (`runTestWifiUpdate`) that sends the image at `/sdcard/Android/data/com.tanklink.tanklink/files/pump_test.bin`.
 

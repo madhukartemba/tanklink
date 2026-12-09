@@ -29,6 +29,7 @@ import 'report_problem_screen.dart';
 import '../util/error_text.dart';
 import '../util/nav.dart';
 import 'settings/app_settings_screen.dart';
+import 'setup_screen.dart';
 import 'wiring/wiring_guide_screen.dart';
 
 Future<void> showPumpSettingsSheet(BuildContext context) {
@@ -361,6 +362,17 @@ class _PumpSettingsSheetState extends State<_PumpSettingsSheet> {
               },
             ),
             const Divider(height: 28),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.checklist_rounded),
+              title: const Text('Set-up steps'),
+              subtitle: const Text('Motor, tank sensor, Wi-Fi and alerts'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).pop();
+                openSetup(context);
+              },
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.cable_rounded),

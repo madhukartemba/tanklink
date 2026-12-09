@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../ble/protocol.dart';
 import '../ble/pump_session.dart';
-import 'pair_tank_prompt_screen.dart';
+import 'setup_screen.dart';
 import 'pairing_wait_sheet.dart';
 import '../diag/app_log.dart';
 import '../diag/report_builder.dart';
@@ -97,14 +97,11 @@ class _AddPumpScreenState extends State<AddPumpScreen> {
         ..showSnackBar(
           SnackBar(content: Text('Added ${session.selected?.name ?? 'pump'}')),
         );
-      // Tank status is read during connect; prompt if this pump has no tank yet.
-      if (!session.tankBound) {
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(builder: (_) => const PairTankPromptScreen()),
-        );
-        if (!mounted) return;
-      }
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      // The set-up steps (wiring, tank sensor, Wi-Fi, alerts) come next; they
+      // go back to home when done.
+      await Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute<void>(builder: (_) => const SetupScreen()),
+      );
     } catch (e) {
       AppLog.w('pump', 'Add pump failed: $e');
       if (!mounted) return;

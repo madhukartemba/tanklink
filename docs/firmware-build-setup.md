@@ -209,6 +209,8 @@ flutter build apk --release # → build/app/outputs/flutter-apk/app-release.apk
 
 The app needs a real phone with Bluetooth. Emulators can't reach the pump. Minimum Android is 7.0 (API 24).
 
+**Demo app (no hardware).** `flutter run -t lib/main_demo.dart` (or `flutter build apk --release -t lib/main_demo.dart`) builds "TankLink Demo": the same app on pretend pumps and tank sensors that follow the firmware's rules. It installs next to the real app, works on any phone or emulator, and has a **DEMO** tab at the right edge for the things you'd do by hand: the pump button, power cuts, tank levels, the tank's button, moving out of range. Its Wi-Fi networks are pretend too ("Home WiFi" joins with any password of 8 or more characters). "Start over" at the bottom of the tab brings back the starting pumps. The build goes to the same `app-release.apk` path as the real app, so rebuild before publishing (`scripts/release.sh` always does).
+
 **Signing:** a release build needs `android/key.properties` and the upload keystore, and fails without them. For a local test build use `flutter build apk --release --android-project-arg=allowDebugSigning=true`. Details are in [`app-release.md`](app-release.md).
 
 ## Troubleshooting

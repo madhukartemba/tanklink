@@ -26,4 +26,16 @@ void main() {
     await _startApp(t, {'welcome_seen': true});
     expect(find.text('TankLink'), findsOneWidget);
   });
+
+  testWidgets('the welcome pages show the wiring guide', (t) async {
+    await _startApp(t, {});
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.text('Next'));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Connect it to your motor'), findsOneWidget);
+    await t.tap(find.text('Open the wiring guide'));
+    await t.pumpAndSettle();
+    expect(find.text('Which panel do you have?'), findsOneWidget);
+  });
 }

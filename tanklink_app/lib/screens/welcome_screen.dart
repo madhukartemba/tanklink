@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/pump_session.dart';
+import '../util/demo_mode.dart';
 
 import 'add_pump_screen.dart';
 import 'home_screen.dart';
+import 'wiring/wiring_guide_screen.dart';
 
 const _welcomeSeenKey = 'welcome_seen';
 
@@ -31,7 +33,11 @@ class _StartGateState extends State<StartGate> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final hasPumps = await hasSavedPumps();
-      show = !(prefs.getBool(_welcomeSeenKey) ?? false) && !hasPumps;
+      // The demo app opens like a first install, although its pretend pumps
+      // are already added.
+      show =
+          !(prefs.getBool(_welcomeSeenKey) ?? false) &&
+          (!hasPumps || isDemoApp);
     } catch (_) {
       // Prefs unreadable: go straight home.
     }
@@ -58,11 +64,14 @@ void openWelcome(BuildContext context) {
 }
 
 class _Page {
-  const _Page(this.icon, this.title, this.text);
+  const _Page(this.icon, this.title, this.text, {this.wiringGuide = false});
 
   final IconData icon;
   final String title;
   final String text;
+
+  /// Shows a button that opens the wiring guide.
+  final bool wiringGuide;
 }
 
 const _pages = [
@@ -83,6 +92,14 @@ const _pages = [
     'Start, stop, schedule',
     'Run the pump from your phone or set fill times. It also switches off '
         'after a time you choose, so it never runs longer than you want.',
+  ),
+  _Page(
+    Icons.cable_rounded,
+    'Connect it to your motor',
+    'TankLink turns your motor on and off through its starter panel. The '
+        'wiring guide shows how to connect it for each kind of panel, with '
+        'pictures. After you add the pump, the app walks you through the rest.',
+    wiringGuide: true,
   ),
   _Page(
     Icons.bluetooth_searching_rounded,
@@ -203,6 +220,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             height: 1.4,
                           ),
                         ),
+                        if (p.wiringGuide) ...[
+                          const SizedBox(height: 16),
+                          FilledButton.tonalIcon(
+                            onPressed: () => openWiringGuide(context),
+                            icon: const Icon(Icons.cable_rounded),
+                            label: const Text('Open the wiring guide'),
+                          ),
+                        ],
                       ],
                     ),
                   );

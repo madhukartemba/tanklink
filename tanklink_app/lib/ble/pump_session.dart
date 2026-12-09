@@ -565,10 +565,7 @@ class PumpSession extends ChangeNotifier {
   Future<void> _persistAll() async {
     unawaited(AppLink.setShortcuts(pumps));
     final prefs = await SharedPreferences.getInstance();
-    await _secure.write(
-      key: _savedPumpsKey,
-      value: jsonEncode(pumps.map((p) => p.toJson()).toList()),
-    );
+    await saveSavedPumps(pumps);
     if (selectedRemoteId != null) {
       await prefs.setString('selected_pump_id', selectedRemoteId!);
     } else {
@@ -2938,6 +2935,12 @@ Future<List<int>> signInWith(PumpChr auth, List<int> token) async {
 
 const _secure = FlutterSecureStorage();
 const _savedPumpsKey = 'saved_pumps';
+
+/// Replace the pumps saved on this phone (the demo app seeds its own).
+Future<void> saveSavedPumps(List<SavedPump> pumps) => _secure.write(
+  key: _savedPumpsKey,
+  value: jsonEncode(pumps.map((p) => p.toJson()).toList()),
+);
 
 /// Whether any pump is saved on this phone (for the first-run screen).
 Future<bool> hasSavedPumps() async {

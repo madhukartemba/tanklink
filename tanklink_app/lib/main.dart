@@ -23,7 +23,16 @@ final _fbpProblem = RegExp(
   caseSensitive: false,
 );
 
-void main() {
+void main() => runTankLink();
+
+/// Starts the app. The demo app (main_demo.dart) passes [setUp], run before
+/// anything touches Bluetooth, an [overlay] laid over every page and its own
+/// [title].
+void runTankLink({
+  Future<void> Function()? setUp,
+  TransitionBuilder? overlay,
+  String title = 'TankLink',
+}) {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +50,7 @@ void main() {
         if (message != null) AppLog.i('debug', message);
       };
       await AppLog.init();
+      await setUp?.call();
       final info = await PackageInfo.fromPlatform();
       AppLog.i('app', 'Started ${info.version}+${info.buildNumber}');
       await SystemChrome.setPreferredOrientations([
@@ -48,7 +58,7 @@ void main() {
       ]);
       FlutterBluePlus.setLogLevel(LogLevel.info, color: false);
       final appPrefs = await AppPrefs.load();
-      runApp(TankLinkApp(prefs: appPrefs));
+      runApp(TankLinkApp(prefs: appPrefs, overlay: overlay, title: title));
       unawaited(ReportSender.sendQueued());
     },
     (error, stack) => AppLog.e('uncaught', 'Uncaught error', error, stack),
@@ -66,9 +76,16 @@ void main() {
 }
 
 class TankLinkApp extends StatelessWidget {
-  const TankLinkApp({super.key, required this.prefs});
+  const TankLinkApp({
+    super.key,
+    required this.prefs,
+    this.overlay,
+    this.title = 'TankLink',
+  });
 
   final AppPrefs prefs;
+  final TransitionBuilder? overlay;
+  final String title;
 
   static ThemeData _theme(Brightness b) {
     final scheme = ColorScheme.fromSeed(
@@ -120,7 +137,7 @@ class TankLinkApp extends StatelessWidget {
       ],
       child: Consumer<AppPrefs>(
         builder: (context, prefs, _) => MaterialApp(
-          title: 'TankLink',
+          title: title,
           debugShowCheckedModeBanner: false,
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
@@ -139,7 +156,10 @@ class TankLinkApp extends StatelessWidget {
                   : SystemUiOverlayStyle.dark,
               child: ColoredBox(
                 color: Theme.of(context).colorScheme.surface,
-                child: SafeArea(top: false, child: child!),
+                child: SafeArea(
+                  top: false,
+                  child: overlay?.call(context, child) ?? child!,
+                ),
               ),
             );
           },

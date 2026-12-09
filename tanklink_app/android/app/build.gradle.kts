@@ -19,6 +19,11 @@ if (keystorePropertiesFile.exists()) {
 }
 val allowDebugSigning = (project.findProperty("allowDebugSigning") as String?) == "true"
 
+// The demo app (flutter build apk -t lib/main_demo.dart: pretend pumps, for
+// testing without hardware) installs next to TankLink as its own app, and
+// leaves the pump's NFC tag and links to the real one.
+val demoApp = (project.findProperty("target") as String?)?.endsWith("main_demo.dart") == true
+
 android {
     namespace = "com.tanklink.tanklink"
     compileSdk = flutter.compileSdkVersion
@@ -32,6 +37,12 @@ android {
     defaultConfig {
         // Never change: Android treats a new ID as a different app.
         applicationId = "com.tanklink.tanklink"
+        if (demoApp) {
+            applicationIdSuffix = ".demo"
+        }
+        manifestPlaceholders["appLabel"] = if (demoApp) "TankLink Demo" else "TankLink"
+        manifestPlaceholders["linkHost"] =
+            if (demoApp) "demo.tanklink.invalid" else "tanklink.madhukartemba.in"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         // From `version: X.Y.Z+N` in pubspec.yaml. N must grow every release.

@@ -35,6 +35,8 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^2.0.0
   flutter_blue_plus: ^2.3.15
+  # The demo app (lib/main_demo.dart) plugs a pretend Bluetooth stack in here.
+  flutter_blue_plus_platform_interface: ^9.0.4
   shared_preferences: ^2.5.6
   provider: ^6.1.5+1
   http: ^1.5.0

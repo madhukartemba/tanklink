@@ -17,6 +17,7 @@ import '../diag/report_builder.dart';
 import '../diag/report_sender.dart';
 import '../util/nav.dart';
 import '../util/haptics.dart';
+import '../util/demo_mode.dart';
 
 /// Opens "Report a problem", pre-filled with [problem] when it comes from an
 /// error banner or a failed update.
@@ -109,7 +110,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
       contactEmail: _email.text,
       now: DateTime.now(),
       versions: ReportVersions(
-        app: '${pkg.version}+${pkg.buildNumber}',
+        app: '${pkg.version}+${pkg.buildNumber}${isDemoApp ? ' demo' : ''}',
         pump: connected ? session.firmware : '',
         tank: connected ? session.tankFw : '',
         pumpProto: connected

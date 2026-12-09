@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../ble/pump_session.dart';
 import '../util/error_text.dart';
 
-/// Shown after claiming a pump that has no tank bound yet.
+/// Pair the pump's first tank sensor (a set-up step). Closes itself when
+/// the tank pairs or on Skip.
 class PairTankPromptScreen extends StatefulWidget {
   const PairTankPromptScreen({super.key});
 
@@ -33,9 +34,7 @@ class _PairTankPromptScreenState extends State<PairTankPromptScreen> {
       // Closed while still listening: that was Cancel, so stop the pump too.
       if (session.tankPairing) await session.stopTankPair();
       if (!mounted) return;
-      if (session.tankBound) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      }
+      if (session.tankBound) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
         setState(() => _error = errorMessage(e));
@@ -92,7 +91,7 @@ class _PairTankPromptScreenState extends State<PairTankPromptScreen> {
             TextButton(
               onPressed: _starting
                   ? null
-                  : () => Navigator.of(context).popUntil((r) => r.isFirst),
+                  : () => Navigator.of(context).pop(),
               child: const Text('Skip for now'),
             ),
           ],

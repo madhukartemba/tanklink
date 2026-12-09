@@ -14,7 +14,7 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
 
     <application
-        android:label="TankLink"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -47,14 +47,14 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="tanklink.madhukartemba.in" android:pathPrefix="/pump"/>
+                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="/pump"/>
             </intent-filter>
             <!-- The same link read from an NFC tag: Android gives tag URIs to an
                  NDEF_DISCOVERED filter first, before any browser. -->
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="https" android:host="tanklink.madhukartemba.in" android:pathPrefix="/pump"/>
+                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="/pump"/>
             </intent-filter>
             <!-- The link is read in lib/link/app_link.dart, not pushed as a
                  Flutter route. -->
@@ -70,7 +70,7 @@
             </intent-filter>
         </receiver>
         <!-- Home screen widget and Quick Settings tile (PumpGlance). -->
-        <receiver android:name=".PumpWidget" android:exported="false" android:label="TankLink">
+        <receiver android:name=".PumpWidget" android:exported="false" android:label="${appLabel}">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>

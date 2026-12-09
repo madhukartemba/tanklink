@@ -12,6 +12,7 @@ import 'github_release_util.dart';
 import 'firmware_update.dart' show FwUpdatePhase;
 import 'semver.dart';
 import '../diag/app_log.dart';
+import '../util/demo_mode.dart';
 import '../util/error_text.dart' as err;
 
 class AppReleaseInfo {
@@ -61,7 +62,8 @@ class AppSelfUpdate extends ChangeNotifier {
   String? errorMessage;
   String? cachedApkPath;
 
-  bool get enabled => !kIsWeb && Platform.isAndroid;
+  /// The demo app is installed by hand: it never updates itself.
+  bool get enabled => !kIsWeb && Platform.isAndroid && !isDemoApp;
 
   bool updateAvailable() {
     if (!enabled) return false;

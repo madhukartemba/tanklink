@@ -1,5 +1,6 @@
-// Pairing a tank from the prompt shown after adding a pump must land on the
-// home screen, not a blank page (the dialog used to pop once per update).
+// Pairing a tank from the prompt (a set-up step) must close just the prompt,
+// back to the set-up steps, not a blank page (the dialog used to pop once per
+// update).
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +26,9 @@ class _FakeSession extends PumpSession {
 }
 
 void main() {
-  testWidgets('tank paired: back on home, nothing else popped', (t) async {
+  testWidgets('tank paired: back on the set-up steps, nothing else popped', (
+    t,
+  ) async {
     final session = _FakeSession();
     final nav = GlobalKey<NavigatorState>();
     await t.pumpWidget(
@@ -37,10 +40,10 @@ void main() {
         ),
       ),
     );
-    // Home -> Add pump -> Pair tank prompt, as after adding a pump.
+    // Home -> Set-up steps -> Pair tank prompt, as after adding a pump.
     nav.currentState!.push(
       MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('ADD')),
+        builder: (_) => const Scaffold(body: Text('SETUP')),
       ),
     );
     await t.pumpAndSettle();
@@ -64,8 +67,11 @@ void main() {
     }
     await t.pumpAndSettle();
 
+    expect(find.text('SETUP'), findsOneWidget);
+    nav.currentState!.pop();
+    await t.pumpAndSettle();
     expect(find.text('HOME'), findsOneWidget);
-    expect(nav.currentState!.canPop(), isFalse); // home is the only route
+    expect(nav.currentState!.canPop(), isFalse); // only the prompt was popped
   });
 
   testWidgets('Cancel while listening stops pairing, closes only the dialog', (

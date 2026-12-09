@@ -18,6 +18,8 @@
 #   - each binary contains its new version
 #   - each sha256 differs from the previous release's manifest
 #   - the APK is signed with the upload key and has the new version
+#   - the demo APK (TankLinkDemo.apk, on the app release) is the demo app,
+#     signed with the upload key
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -226,6 +228,20 @@ if [[ -n "$APP_VER" ]]; then
   ./scripts/make_app_manifest.sh "$APP_VER" "$STAGE/app/TankLink.apk" "$STAGE/app" >/dev/null
   sha="$(shasum -a 256 "$STAGE/app/TankLink.apk" | awk '{print $1}')"
   check_sha_changed app "$sha" app-v app-manifest.json
+
+  # The demo app (pretend pumps, installs next to the real one). Built after
+  # the real APK is staged: both builds write the same output file.
+  step "Building demo app"
+  (cd tanklink_app && flutter build apk --release -t lib/main_demo.dart 2>&1 | awk 'END {print}')
+  cert="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | awk 'NR == 1')"
+  [[ "$cert" == "$APP_CERT_SHA256" ]] || die "demo APK signer $cert is not the upload key"
+  if [[ -n "${AAPT2:-}" ]]; then
+    badge="$("$AAPT2" dump badging "$APK" 2>/dev/null | awk 'NR == 1')"
+    [[ "$badge" == *"name='com.tanklink.tanklink.demo'"* && "$badge" == *"versionName='$APP_VER'"* ]] ||
+      die "demo APK is not the demo app at $APP_VER: $badge"
+    echo "  com.tanklink.tanklink.demo $APP_VER"
+  fi
+  cp "$APK" "$STAGE/app/TankLinkDemo.apk"
 fi
 
 if [[ $DRY_RUN -eq 1 ]]; then
@@ -255,7 +271,8 @@ step "Publishing"
 [[ -n "$TANK_VER" ]] && publish tank "Tank firmware $TANK_VER" \
   "$STAGE/tank/tank_node.bin" "$STAGE/tank/firmware-manifest.json"
 if [[ -n "$APP_VER" ]]; then
-  publish app "TankLink app $APP_VER" "$STAGE/app/TankLink.apk" "$STAGE/app/app-manifest.json"
+  publish app "TankLink app $APP_VER" "$STAGE/app/TankLink.apk" "$STAGE/app/app-manifest.json" \
+    "$STAGE/app/TankLinkDemo.apk"
   # The install QR (tanklink.madhukartemba.in/app) finds this release itself.
 fi
 
