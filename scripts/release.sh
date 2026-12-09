@@ -60,10 +60,19 @@ ver_gt() {
   [[ "$1" != "$2" ]] &&
     [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" == "$1" ]]
 }
+# An Android SDK tool: on the PATH, or the newest in a Mac or Linux SDK.
 find_tool() {
-  command -v "$1" 2>/dev/null ||
-    find "$HOME/Library/Android/sdk" /opt/homebrew/share/android-commandlinetools \
-      -name "$1" -type f 2>/dev/null | sort | tail -1
+  command -v "$1" 2>/dev/null && return
+  local d
+  for d in "${ANDROID_HOME:-}" "$HOME/Library/Android/sdk" "$HOME/Android/Sdk" \
+    /opt/homebrew/share/android-commandlinetools; do
+    if [[ -n "$d" && -d "$d" ]]; then find "$d" -name "$1" -type f 2>/dev/null; fi
+  done | sort -V | tail -1
+}
+# sed in place, on macOS (BSD sed) and Linux (GNU sed). The file comes last.
+sed_i() {
+  sed -i.bak "$@"
+  rm -f "${!#}.bak"
 }
 
 COMPONENTS=()
@@ -123,7 +132,7 @@ VERSION_FILES=()
 set_c_version() { # file prefix X.Y.Z
   local file="$1" p="$2" ma mi pa
   IFS=. read -r ma mi pa <<<"$3"
-  sed -i '' -E \
+  sed_i -E \
     -e "s/^(#define ${p}_MAJOR )[0-9]+/\\1$ma/" \
     -e "s/^(#define ${p}_MINOR )[0-9]+/\\1$mi/" \
     -e "s/^(#define ${p}_PATCH )[0-9]+/\\1$pa/" "$file"
@@ -146,7 +155,7 @@ if [[ -n "$APP_VER" ]]; then
   build_no="$(sed -n -E 's/^version: [0-9.]+\+([0-9]+)$/\1/p' tanklink_app/pubspec.yaml)"
   [[ -n "$build_no" ]] || die "could not read the build number in pubspec.yaml"
   APP_BUILD=$((build_no + 1))
-  sed -i '' -E "s/^version: .*/version: $APP_VER+$APP_BUILD/" tanklink_app/pubspec.yaml
+  sed_i -E "s/^version: .*/version: $APP_VER+$APP_BUILD/" tanklink_app/pubspec.yaml
   VERSION_FILES+=(tanklink_app/pubspec.yaml)
 fi
 git --no-pager diff --stat
