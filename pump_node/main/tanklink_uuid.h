@@ -83,7 +83,7 @@ extern "C" {
  * append), Pair, Auth, OtaCtrl, OtaData and OtaStatus.
  */
 #define TANKLINK_PROTO_MAJOR 1
-#define TANKLINK_PROTO_MINOR 12 /* 12: Tank pump_flags bit 1, Cmd On confirm byte, error 11 */
+#define TANKLINK_PROTO_MINOR 13 /* 13: flow sensor mode, Cmd 0xB2, Settings flow fields */
 
 /* Board revision of this build (Kconfig PUMP_HW_REV). Firmware manifests list
  * the revisions a binary fits, and the app only offers matching updates. */
@@ -136,6 +136,10 @@ extern "C" {
                                        * last reading was full (pump_flags bit 1) */
 #define TANKLINK_CMD_ON_CONFIRM 0x01
 #define TANKLINK_CMD_TEST_BEEP 0xB1
+/* Flow sensor checks (minor 13): flags(1) prime_sec(u16), see pump_flow.h.
+ * Read back at the end of Settings. */
+#define TANKLINK_CMD_FLOW_CHECK 0xB2
+#define TANKLINK_FLOW_CHECK_LEN 3
 #define TANKLINK_CMD_TANK_PAIR 0xA1
 /* Close the tank-pair window early (minor 3): the app's Cancel. */
 #define TANKLINK_CMD_TANK_PAIR_STOP 0xA3
@@ -150,7 +154,7 @@ extern "C" {
  * what the app needs for litres and cost (see Settings). */
 #define TANKLINK_CMD_USAGE 0xA9
 #define TANKLINK_USAGE_LEN 10
-#define TANKLINK_CMD_SENSOR_MODE 0xA7 /* sensor_id(6) mode(1) */
+#define TANKLINK_CMD_SENSOR_MODE 0xA7 /* sensor_id(6) mode(1), 0-3 (pump_tanks.h) */
 /* Ask the pump to look for a newer firmware now / download and install the one
  * it found (minor 5, Wi-Fi). Both return at once; progress is in the Wifi
  * status and OtaStatus. Install is refused while the pump runs. */

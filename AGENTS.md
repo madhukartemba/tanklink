@@ -14,9 +14,9 @@ A local water-tank pump controller (no cloud control; the internet is only used 
 | Shared LoRa driver | [`components/tanklink_lora/`](components/tanklink_lora/) | SX1278 (RA-02, 433 MHz) driver + packet format | Used by both firmware nodes |
 | Report service | [`report_worker/`](report_worker/) | Cloudflare Worker | Receives "Report a problem" from the app (issues in a private GitHub repo), serves the cached release list for update checks, answers the pump's "latest firmware" question and streams the firmware to it, and refreshes its cache on request (`scripts/refresh_worker.sh`) |
 
-The pump can also join the home Wi-Fi (optional, set up from the app over BLE). Then the app controls it over TCP with the same bytes as BLE, and the pump checks for and installs its own firmware. BLE stays required for setup, phone pairing and the tank. The pump also raises **alerts** (tank full, auto-off, power cut, tank offline, battery low, sensor removed) that a phone shows even with the app closed, and it keeps its own **name**, so every phone shows the same one.
+The pump can also join the home Wi-Fi (optional, set up from the app over BLE). Then the app controls it over TCP with the same bytes as BLE, and the pump checks for and installs its own firmware. BLE stays required for setup, phone pairing and the tank. The pump also raises **alerts** (tank full, auto-off, power cut, tank offline, battery low, sensor removed, and the flow sensor's no water, water stopped, wrong tank and water with the pump off) that a phone shows even with the app closed, and it keeps its own **name**, so every phone shows the same one.
 
-Flow: the tank wakes on a float change or a heartbeat (every 5 minutes by default; the app's "Tank updates" sets it on the pump, which sends it to each tank in its LoRa ACK), sends a LoRa STATUS packet with raw float pin levels, and sleeps. A pump pairs up to 4 tank sensors; each sensor's float mode says what its pins mean (full / almost-empty / second tank), giving up to 8 tanks. The pump fills one **selected** tank at a time (the user sets a valve or lever to match); only that tank's float can block a start or stop a fill. It drives the starter relays and serves state to the app over BLE. The app is the only UI besides the single pump button.
+Flow: the tank wakes on a float change or a heartbeat (every 5 minutes by default; the app's "Tank updates" sets it on the pump, which sends it to each tank in its LoRa ACK), sends a LoRa STATUS packet with raw float pin levels, and sleeps. A pump pairs up to 4 tank sensors; each sensor's float mode says what its pins mean (full / almost-empty / second tank / flow sensor), giving up to 8 tanks. The pump fills one **selected** tank at a time (the user sets a valve or lever to match); only that tank's float can block a start or stop a fill. A flow sensor (a paddle on the inlet, on pin 2) tells the pump where water is arriving: it stops a pump that runs dry or fills the wrong tank, and with one on every tank a manual fill follows the water instead of needing the tank selected (`pump_flow.c`). It drives the starter relays and serves state to the app over BLE. The app is the only UI besides the single pump button.
 
 ## Docs map
 
@@ -55,9 +55,10 @@ Pump (`pump_node/main/`):
 | `pump_wifi.c` | Optional Wi-Fi: saved network (`tl_wifi`), reconnect, scan, mDNS, SNTP time |
 | `pump_wifi_api.c` | TCP server on port 7580: the same API over Wi-Fi (framing, tags) |
 | `pump_autofill.c` | Auto-fill: when the selected tank fills itself (armed / paused, gap, allowed times, stop at the end), the state the app shows |
+| `pump_flow.c` | Flow sensors: follow the water to the tank it reaches, stop on no water / water stopped / wrong tank / overflow, warn about water with the pump off; its settings (`tl_flow`) |
 | `pump_buzz.c`, `buzzer.c` | Which events sound and how (switches, a sound per event, quiet hours); `buzzer.c` plays the patterns on its own task |
 | `pump_window.c` | Daily time windows (auto-fill times, quiet hours), weekday |
-| `pump_alert.c` | Alerts: events (tank full, auto-off, power cut, tank offline, battery low, sensor removed), the alert key (made when a signed-in phone first reads it), tag, log and the advertisement bytes |
+| `pump_alert.c` | Alerts: events (tank full, auto-off, power cut, tank offline, battery low, sensor removed, the flow alerts), the alert key (made when a signed-in phone first reads it), tag, log and the advertisement bytes |
 | `pump_update.c` | When the pump checks (every 3 h, retry backoff, deferred while busy), when it installs by itself, the update lock (no start, pairing or reset while updating), the state the app shows |
 | `pump_update_http.c` | The network half of the update: ask the report service what's newest, download an image into `pump_ota` |
 
@@ -100,7 +101,7 @@ These values are duplicated by hand. There is no codegen. If you change one, cha
 | BLE payload layouts | `pump_node/main/gatt_payloads.c` (reads) and the handlers in `gatt_svr.c` (writes) | `tank_node/main/tank_gatt.c` | `tanklink_app/lib/ble/protocol.dart` (covered by `test/protocol_test.dart`) |
 | Buzzer and AutoFill payloads, buzzer events and sounds, auto-fill states | `pump_node/main/pump_buzz.h`, `buzzer.h`, `pump_autofill.h` (and their `.c`) | — | `BuzzerConfig`, `AutoFillInfo` in `tanklink_app/lib/ble/protocol.dart`, constants in `tanklink_uuids.dart` (`test/protocol_test.dart`) |
 | Alert tag and advertisement layout | `pump_node/main/pump_alert.c`, `main.c` (`advertise`) | — | `lib/ble/protocol.dart` (`alertTag`, `pumpAdvAlert`; `test/protocol_test.dart`) and `AlertNotifier.kt` / `AlertScanReceiver.kt` |
-| Alert types and what `arg` carries | `pump_node/main/pump_alert.h` | — | `tanklink_uuids.dart`, `AlertNotifier.kt` (the notification text) |
+| Alert types and what `arg` carries | `pump_node/main/pump_alert.h` | — | `tanklink_uuids.dart`, `AlertNotifier.kt` (the notification text), `AlertStore.kt` (default types) |
 | LoRa UNPAIR notice | `pump_node/main/lora_link.c` (`on_unpair_packet`) | `tank_node/main/tank_link.c`, `main.c` (`tell_old_pump`) | — |
 | Wi-Fi transport framing, tags, status codes | `pump_node/main/pump_wifi_api.c` | — | `tanklink_app/lib/link/wifi_link.dart` (covered by `test/wifi_link_test.dart`, same vectors as `scripts/wifi_api_check.py`) |
 | Update request (`GET /v1/firmware/pump/latest`, `.../download/<ver>.bin`) | `pump_node/main/pump_update_http.c` | — | `report_worker/src/index.js` |

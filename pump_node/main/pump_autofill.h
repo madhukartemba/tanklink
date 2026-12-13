@@ -4,8 +4,11 @@
  * Auto-fill: the auto-fill tank (one per pump, pump_tanks) fills itself when
  * it runs low (see pump_tanks_slot_is_low), within the allowed times, but only
  * while it is the selected tank: the selection says where the valve or lever
- * points, and the pump never switches it for auto-fill. How it behaves is
- * pump-wide, here, saved in NVS
+ * points, and the pump never switches it for auto-fill. With a flow sensor on
+ * every tank (pump_tanks_flow_detect) it doesn't need to be selected: the
+ * pump selects it and starts, and its flow sensor checks the water goes
+ * there (pump_flow stops a fill whose water goes to another tank). How it
+ * behaves is pump-wide, here, saved in NVS
  * (tl_afill/cfg) and read and written through the AutoFill characteristic.
  *
  * It starts once per drop: armed when the tank is seen above its low mark
@@ -47,7 +50,8 @@ typedef enum {
     PUMP_AF_FILLING = 8,    /* the pump is running an auto-fill */
     PUMP_AF_BUSY = 9,       /* low, but pairing or an update is under way */
     PUMP_AF_PUMP_ON = 10,   /* low, but the pump is already running another fill */
-    PUMP_AF_NOT_SELECTED = 11, /* another tank is selected: it waits until its tank is */
+    PUMP_AF_NOT_SELECTED = 11, /* another tank is selected: it waits until its tank is
+                                * (never with a flow sensor on every tank) */
 } pump_af_state_t;
 
 #define PUMP_AF_WAIT_NONE 0xFFFF

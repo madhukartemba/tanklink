@@ -113,7 +113,8 @@ Stored on the pump in NVS namespace `pump`, key `cfg`. Defaults apply after a fi
 | LED brightness | 70 % | 1 – 100 % | Pump settings |
 | **Starter type** | **none** | none, two-button, single-phase MCB | **Starter** |
 | Relay pulse | 1000 ms | 50 – 2000 ms (two-button only) | Starter |
-| Second float (per sensor) | off | off, almost-empty, two tanks | Tank sensors → a sensor. Stored with the sensor in `tl_tanks` |
+| Second float (per sensor) | off | off, almost-empty, two tanks, flow sensor | Tank sensors → a sensor. Stored with the sensor in `tl_tanks` |
+| Flow checks | stop if no water arrives: on; 2 min for the water to arrive | on / off; 20 s – 15 min | Tank sensors (shown once a sensor is in flow mode). `cfg` in `tl_flow` |
 | Tank updates | 5 min | pump takes 5 s – 30 min; the app offers 5 s – 30 min (under 1 min marked for testing) | Tank sensors → Tank updates. `tank_beat` in `pump`, its own key. A sensor switches after its next update |
 
 > **The starter type defaults to "none".** In that mode the pump tracks on/off and the LED, but never touches the relays. A new or factory-reset pump needs **Starter → two-button** or **Starter → single-phase MCB** set in the app before it will actually run a motor.
@@ -132,6 +133,7 @@ Other data the pump saves (all cleared by factory reset, which erases the whole 
 | `tl_tank` | Per paired sensor N: its LoRa link key (`key<N>`, the BLE OTA token is derived from it), the last seq it accepted (`seq<N>`, so replays stay refused after a restart) and its last packet (`last<N>`, for restoring last-seen after a restart). |
 | `tl_afill` | Auto-fill's allowed times, gap and stop-at-end (`cfg`) |
 | `tl_buzz` | Buzzer switches, sounds and quiet hours (`cfg`) |
+| `tl_flow` | Flow sensor checks: the no-water switch and the time the water may take to arrive (`cfg`) |
 | `tl_tanks` | Paired sensors (up to 4: MAC, float mode), tank slots (up to 8: sensor, which float, name, auto-off), and the selected tank (`slots`). The auto-fill tank (`af_slot`, `0xFF` = none). |
 | `tl_sched` | Fill schedules (up to 4) |
 | `tl_wifi` | Optional Wi-Fi: network name (`ssid`) and password (`pass`). Cleared by factory reset and Forget Wi-Fi. Without them Wi-Fi never starts |

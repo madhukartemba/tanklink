@@ -173,9 +173,11 @@ static pump_af_state_t step(uint16_t *wait)
     *wait = PUMP_AF_WAIT_NONE;
     const af_cfg_t c = snapshot();
     /* Only while the auto-fill tank is selected: the selection is the user
-     * saying where the valve or lever points. */
+     * saying where the valve or lever points. With a flow sensor on every
+     * tank the pump selects it itself and checks where the water goes. */
     const uint8_t slot = pump_tanks_auto_fill_slot();
-    const bool selected = slot == pump_tanks_active();
+    const bool flow_detect = pump_tanks_flow_detect();
+    const bool selected = slot == pump_tanks_active() || flow_detect;
     if (slot != s_slot || !selected) {
         s_slot = slot;
         s_armed = false;
@@ -253,6 +255,9 @@ static pump_af_state_t step(uint16_t *wait)
             *wait = (uint16_t)((left + 59999999) / 60000000);
             return PUMP_AF_COOLDOWN;
         }
+    }
+    if (flow_detect && !pump_control_switch_tank(slot)) {
+        return PUMP_AF_BUSY;
     }
     ESP_LOGI(TAG, "slot %u is low: starting", slot);
     s_armed = false;

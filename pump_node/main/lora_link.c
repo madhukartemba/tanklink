@@ -18,6 +18,7 @@
 #include "pump_tanks.h"
 #include "pump_battery_log.h"
 #include "pump_errors.h"
+#include "pump_flow.h"
 #include "pump_pair.h"
 #include "relay_control.h"
 #include "sdkconfig.h"
@@ -110,6 +111,11 @@ bool lora_link_slot_fresh(uint8_t slot)
     return false;
 }
 bool lora_link_slot_online(uint8_t slot)
+{
+    (void)slot;
+    return false;
+}
+bool lora_link_slot_flowing(uint8_t slot)
 {
     (void)slot;
     return false;
@@ -608,8 +614,9 @@ static void apply_tank_packet(uint8_t node, const tanklink_lora_status_t *pkt,
         full = pump_tanks_active_is_full(pkt->flags);
         show_tank_led();
         clear_unconfirmed_error();
-        /* Only the selected tank stops a fill; other tanks may well be full. */
-        if (full && pump_control_is_on()) {
+        /* Only the selected tank stops a fill; other tanks may well be full
+         * (pump_flow stops it too for a full tank the water reaches). */
+        if (full && pump_control_is_on() && pump_flow_active_full_stops()) {
             pump_control_set(false, PUMP_CAUSE_TANK_FULL);
         }
     }
@@ -1088,6 +1095,13 @@ bool lora_link_slot_low(uint8_t slot)
 bool lora_link_slot_online(uint8_t slot)
 {
     return node_online(pump_tanks_slot_node(slot));
+}
+
+bool lora_link_slot_flowing(uint8_t slot)
+{
+    /* Like low: only a reading sent since boot, never one restored from flash. */
+    return lora_link_slot_fresh(slot) &&
+           pump_tanks_slot_is_flowing(slot, s_rt[pump_tanks_slot_node(slot)].flags);
 }
 
 bool lora_link_tank_bound(void)

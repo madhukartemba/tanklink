@@ -149,6 +149,8 @@ void main() {
     send(home, roof);
     expect(home.write(s, Chr.cmd, [1]), ApiStatus.ok);
     expect(home.on, isTrue);
+    expect(home.fillTarget, isNull); // the pipe fills first
+    home.onSince = home.onSince!.subtract(const Duration(seconds: PumpSim.primeDelaySec));
     expect(home.fillTarget?.$1, roof.id);
 
     roof.levelA = 99;
@@ -165,6 +167,170 @@ void main() {
       TankStatus.parse(readOk(home, s, Chr.tank))!.pumpLastError,
       TankLinkUuids.pumpErrTankFull,
     );
+  });
+
+  group('flow sensor on every tank', () {
+    late PumpSim flats;
+    late TankSensorSim upper, lower;
+
+    setUp(() {
+      flats = world.pumps[3];
+      upper = world.tanks[4];
+      lower = world.tanks[5];
+      send(flats, upper);
+      send(flats, lower);
+    });
+
+    /// The pipe has filled: water reaches the tank the valve points at.
+    void waterArrives(TankSensorSim t) {
+      flats.onSince = flats.onSince!.subtract(
+        const Duration(seconds: PumpSim.primeDelaySec),
+      );
+      t.inflow = true;
+      send(flats, t);
+      flats.poll();
+    }
+
+    FillRecord lastFill(SimSession s) =>
+        HistoryPage.parse(readOk(flats, s, Chr.history))!.fills.first;
+
+    test('the sensors read as flow sensors and the pump detects the tank', () {
+      final (s, _) = signIn(flats);
+      final sensors = TankSensor.parseList(readOk(flats, s, Chr.sensors))!;
+      expect(sensors.map((x) => x.mode), [
+        TankLinkUuids.sensorModeFlow,
+        TankLinkUuids.sensorModeFlow,
+      ]);
+      expect(sensors.any((x) => x.flowing), isFalse);
+      expect(flats.flowDetect, isTrue);
+      final settings = PumpSettings.parse(readOk(flats, s, Chr.settings))!;
+      expect(settings.dryRunCheck, isTrue);
+      expect(settings.flowPrimeSec, TankLinkUuids.flowPrimeDefaultSec);
+      expect(settings.flowLastArrivalSec, isNull);
+    });
+
+    test('a start follows the water to the tank the valve points at', () {
+      final (s, _) = signIn(flats);
+      expect(flats.active, 0);
+      flats.valveSlot = 1;
+      expect(flats.write(s, Chr.cmd, [1]), ApiStatus.ok);
+      expect(flats.on, isTrue);
+      waterArrives(lower);
+      expect(flats.active, 1, reason: 'the pump selects the tank filling up');
+      final settings = PumpSettings.parse(readOk(flats, s, Chr.settings))!;
+      expect(settings.flowLastArrivalSec, PumpSim.primeDelaySec);
+
+      lower.levelA = 99;
+      send(flats, lower);
+      expect(flats.on, isFalse);
+      expect(lastFill(s).slot, 1);
+      expect(lastFill(s).stoppedBy, TankLinkUuids.causeTankFull);
+    });
+
+    test('the selected tank full does not block a start: the valve decides', () {
+      final (s, _) = signIn(flats);
+      upper.levelA = 99;
+      send(flats, upper);
+      flats.valveSlot = 1;
+      expect(flats.write(s, Chr.cmd, [1]), ApiStatus.ok);
+      expect(flats.on, isTrue);
+      send(flats, upper); // the full tank it went past reports again
+      expect(flats.on, isTrue);
+
+      // Every tank full: refused.
+      expect(flats.write(s, Chr.cmd, [0]), ApiStatus.ok);
+      lower.levelA = 99;
+      send(flats, lower);
+      expect(flats.write(s, Chr.cmd, [1]), ApiStatus.ok);
+      expect(flats.on, isFalse);
+      expect(
+        TankStatus.parse(readOk(flats, s, Chr.tank))!.pumpLastError,
+        TankLinkUuids.pumpErrTankFull,
+      );
+    });
+
+    test('an automatic fill that overflows another tank stops at once', () {
+      final (s, _) = signIn(flats);
+      readOk(flats, s, Chr.alertKey); // alerts need a key
+      lower.levelA = 99;
+      send(flats, lower);
+      flats.valveSlot = 1;
+      flats.setPump(true, TankLinkUuids.causeSchedule);
+      expect(flats.on, isTrue);
+      waterArrives(lower);
+      expect(flats.on, isFalse);
+      expect(lastFill(s).stoppedBy, TankLinkUuids.causeWrongTank);
+      expect(
+        TankStatus.parse(readOk(flats, s, Chr.tank))!.pumpLastError,
+        TankLinkUuids.pumpErrWrongTank,
+      );
+      final alert = parseAlertLog(readOk(flats, s, Chr.alertLog)).first;
+      expect(alert.type, TankLinkUuids.alertWrongTank);
+      expect(alert.arg, 0 | 1 << 3, reason: 'meant for slot 0, went to 1');
+      expect(flats.active, 1, reason: 'selects where the valve points');
+    });
+
+    test('no water within the time allowed: the pump stops (dry run)', () {
+      final (s, _) = signIn(flats);
+      readOk(flats, s, Chr.alertKey);
+      flats.sourceDry = true;
+      expect(flats.write(s, Chr.cmd, [1]), ApiStatus.ok);
+      expect(flats.on, isTrue);
+      flats.onSince = flats.onSince!.subtract(
+        const Duration(seconds: TankLinkUuids.flowPrimeDefaultSec),
+      );
+      flats.poll();
+      expect(flats.on, isFalse);
+      expect(lastFill(s).stoppedBy, TankLinkUuids.causeNoFlow);
+      expect(
+        TankStatus.parse(readOk(flats, s, Chr.tank))!.pumpLastError,
+        TankLinkUuids.pumpErrNoWater,
+      );
+      expect(
+        parseAlertLog(readOk(flats, s, Chr.alertLog)).first.type,
+        TankLinkUuids.alertNoWater,
+      );
+    });
+
+    test('once the pump follows the water, that tank\'s float stops it', () {
+      final (s, _) = signIn(flats);
+      upper.levelA = 99;
+      send(flats, upper);
+      flats.valveSlot = 1;
+      expect(flats.write(s, Chr.cmd, [1]), ApiStatus.ok);
+      waterArrives(lower);
+      expect(flats.active, 1);
+      // Its paddle stops closing, then its float says full.
+      lower
+        ..inflow = false
+        ..levelA = 99;
+      send(flats, lower);
+      expect(flats.on, isFalse);
+      expect(lastFill(s).stoppedBy, TankLinkUuids.causeTankFull);
+    });
+
+    test('the no-water check stays on with a flow sensor on every tank', () {
+      final (s, _) = signIn(flats);
+      final off = PumpSettings.encodeFlowCheck(dryRun: false, primeSec: 60);
+      expect(flats.write(s, Chr.cmd, off), ApiStatus.ok);
+      flats.sourceDry = true;
+      expect(flats.write(s, Chr.cmd, [1]), ApiStatus.ok);
+      flats.onSince = flats.onSince!.subtract(const Duration(seconds: 60));
+      flats.poll();
+      expect(flats.on, isFalse);
+      expect(lastFill(s).stoppedBy, TankLinkUuids.causeNoFlow);
+    });
+
+    test('Cmd 0xB2 sets the checks and refuses a time out of range', () {
+      final (s, _) = signIn(flats);
+      final cmd = PumpSettings.encodeFlowCheck(dryRun: false, primeSec: 300);
+      expect(flats.write(s, Chr.cmd, cmd), ApiStatus.ok);
+      final settings = PumpSettings.parse(readOk(flats, s, Chr.settings))!;
+      expect(settings.dryRunCheck, isFalse);
+      expect(settings.flowPrimeSec, 300);
+      final bad = PumpSettings.encodeFlowCheck(dryRun: true, primeSec: 5);
+      expect(flats.write(s, Chr.cmd, bad), ApiStatus.refused);
+    });
   });
 
   test('the app\'s Wi-Fi link signs in and runs the pump', () async {

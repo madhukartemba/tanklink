@@ -43,7 +43,8 @@ uint32_t pump_control_run_seconds(void);
 /** Why the running fill started (pump_cause_t), PUMP_CAUSE_UNKNOWN when off. */
 uint8_t pump_control_started_by(void);
 
-/** Why a start would be denied right now (see pump_errors.h), or PUMP_ERR_NONE. */
+/** Why a start from the button would be denied right now (see pump_errors.h),
+ * or PUMP_ERR_NONE. */
 uint8_t pump_control_start_blocker(void);
 
 /** Make [slot] the selected tank (app, button, or before a schedule or
@@ -72,7 +73,8 @@ void pump_control_restore_led(void);
 /** Show the idle LED unless a pairing, update or running state owns it. */
 void pump_control_refresh_idle_led(void);
 
-/** Call about once a second: starts due schedules and auto-fills, enforces auto-off. */
+/** Call about once a second: starts due schedules and auto-fills, runs the
+ * flow sensor checks (pump_flow), enforces auto-off. */
 void pump_control_poll(void);
 
 #ifdef __cplusplus

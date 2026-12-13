@@ -150,7 +150,7 @@ static void normalize(void)
             memset(node, 0, sizeof(*node));
             continue;
         }
-        if (node->mode > PUMP_SENSOR_MODE_TWO) {
+        if (node->mode > PUMP_SENSOR_MODE_MAX) {
             node->mode = PUMP_SENSOR_MODE_OFF;
         }
         nodes++;
@@ -385,7 +385,7 @@ uint8_t pump_tanks_node_mode(uint8_t node)
 
 esp_err_t pump_tanks_set_node_mode(uint8_t node, uint8_t mode, bool pump_running)
 {
-    if (!node_valid(node) || mode > PUMP_SENSOR_MODE_TWO) {
+    if (!node_valid(node) || mode > PUMP_SENSOR_MODE_MAX) {
         return ESP_ERR_INVALID_ARG;
     }
     pump_tank_node_t *n = &s_blob.nodes[node];
@@ -468,6 +468,19 @@ esp_err_t pump_tanks_select(uint8_t slot, bool pump_running)
     return save_blob();
 }
 
+esp_err_t pump_tanks_follow(uint8_t slot)
+{
+    if (!pump_tanks_slot_has_flow(slot)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (slot == s_blob.active) {
+        return ESP_OK;
+    }
+    s_blob.active = slot;
+    ESP_LOGI(TAG, "active slot %u (the water goes there)", slot);
+    return save_blob();
+}
+
 esp_err_t pump_tanks_rename(uint8_t slot, const uint8_t *name, size_t len)
 {
     if (!pump_tanks_slot_present(slot) || !name || len == 0) {
@@ -532,6 +545,38 @@ bool pump_tanks_slot_is_full(uint8_t slot, uint8_t raw_flags)
 bool pump_tanks_active_is_full(uint8_t raw_flags)
 {
     return pump_tanks_slot_is_full(s_blob.active, raw_flags);
+}
+
+/* ---- Flow sensors ---- */
+
+bool pump_tanks_slot_has_flow(uint8_t slot)
+{
+    if (!pump_tanks_slot_present(slot)) {
+        return false;
+    }
+    const pump_tank_slot_t *s = &s_blob.slots[slot];
+    return node_valid(s->node) && s_blob.nodes[s->node].mode == PUMP_SENSOR_MODE_FLOW;
+}
+
+bool pump_tanks_slot_is_flowing(uint8_t slot, uint8_t raw_flags)
+{
+    /* The paddle's reed closes to GND while water arrives: pin 2 reads LOW. */
+    return pump_tanks_slot_has_flow(slot) && (raw_flags & TANKLINK_LORA_FLAG_SENSOR2) == 0;
+}
+
+bool pump_tanks_flow_detect(void)
+{
+    unsigned n = 0;
+    for (int i = 0; i < PUMP_TANK_SLOT_MAX; i++) {
+        if (!s_blob.slots[i].present) {
+            continue;
+        }
+        if (!pump_tanks_slot_has_flow((uint8_t)i)) {
+            return false;
+        }
+        n++;
+    }
+    return n > 0;
 }
 
 /* ---- Auto-fill ---- */

@@ -181,6 +181,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return 'Updating pump…';
     }
     if (session.pumpOn) {
+      // The flow sensor hasn't seen water yet: say how long the pump waits.
+      if (session.waitingForWater) {
+        final left = session.flowPrimeSec - session.runSeconds;
+        return 'Running · ${session.runLabel} · '
+            '${left > 0 ? 'waiting for water, ${left}s' : 'no water yet'}';
+      }
       return 'Running · ${session.runLabel}${_autoOffSuffix(session)}';
     }
     if (session.autoOffMin > 0) {

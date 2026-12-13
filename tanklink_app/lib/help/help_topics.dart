@@ -41,6 +41,28 @@ abstract final class Help {
           'auto-off stops the pump.',
       'A schedule switches to its own tank at its time, so set the lever '
           'before then.',
+      'With a flow sensor on every tank you don’t pick: the pump fills '
+          'whichever tank the water reaches. A schedule or auto-fill still '
+          'fills its own tank, and stops if the water goes to another one.',
+    ],
+  );
+
+  static const dryRun = HelpTopic(
+    title: 'Flow sensors',
+    lines: [
+      'A flow sensor is a paddle at the tank’s inlet. It tells the pump when '
+          'water is arriving.',
+      'Stop if no water arrives: if no water reaches the tank in the time '
+          'you set, or it stops arriving during a fill, the pump stops so it '
+          'doesn’t run dry. Auto-fill then waits until the tank is full again.',
+      'Set the time a little longer than the water takes to reach the tank '
+          'after a start. The app shows how long the last fill took.',
+      'With a flow sensor on every tank this is always on: the pump finds '
+          'the tank by its water, so it won’t fill a tank it can’t see.',
+      'The pump also stops if the water reaches a full tank, or if a '
+          'schedule or auto-fill’s water goes to another tank. If water keeps '
+          'arriving after the pump stopped, it sends Stop again and alerts '
+          'you.',
     ],
   );
 
@@ -54,6 +76,9 @@ abstract final class Help {
           'the water is below it, then fills to the top.',
       'Two tanks: the second float is the full float of another tank, so one '
           'sensor watches two tanks.',
+      'Flow sensor: the second input is a flow paddle on the tank’s inlet. '
+          'The pump sees when water arrives and stops if it doesn’t (see '
+          'Flow sensors on the Tank sensors page).',
       'Off: the second input isn’t used.',
     ],
   );

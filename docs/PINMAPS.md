@@ -78,7 +78,7 @@ Firmware: `tank_node/` · `sdkconfig.defaults` · `tank_boot_pins.h`
 | Battery ADC | D0 | 2 | BAT+ → **120 k** → D0 → **120 k** → GND; 100 nF |
 | Button | D1 | 3 | To GND, active low |
 | Float FULL | D2 | 4 | To GND; opens when full |
-| Float ALMOST EMPTY | D3 | 5 | To GND; opens when almost empty |
+| Float ALMOST EMPTY or flow sensor | D3 | 5 | To GND; the float opens when almost empty, a flow paddle closes while water arrives (100 nF across it) |
 | LoRa DIO0 | **D4** | **6** | RA-02 DIO0 (OK on MTCK; don’t put LED here) |
 | Status LED | **D5** | **7** | → 1–2.2 kΩ → LED → GND |
 | LoRa MISO | D6 | 21 | RA-02 MISO (**not** D9) |

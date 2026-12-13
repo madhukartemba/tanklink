@@ -338,6 +338,10 @@ class PumpSim {
   int afGap = 15;
   List<SimWindow> afWindows = [];
 
+  // Flow sensor checks (pump_flow, tl_flow/cfg).
+  int flowFlags = TankLinkUuids.flowDryRun;
+  int flowPrimeSec = TankLinkUuids.flowPrimeDefaultSec;
+
   String? wifiSsid;
   String? wifiPass;
 
@@ -451,13 +455,32 @@ class PumpSim {
   int get runSeconds =>
       on && onSince != null ? DateTime.now().difference(onSince!).inSeconds : 0;
 
-  /// The motor really turns only when TankLink is wired to a starter.
-  bool get motorRunning => powered && on && starterType != TankLinkUuids.starterNone;
+  /// Demo world: the starter's contactor is stuck closed, so the motor runs
+  /// whatever the pump says.
+  bool starterStuck = false;
 
-  /// The tank the running motor fills: the selected slot's sensor and input.
+  /// The motor really turns only when TankLink is wired to a starter.
+  bool get motorRunning =>
+      powered && (on || starterStuck) && starterType != TankLinkUuids.starterNone;
+
+  /// Demo world: where the valve or lever sends the water (a slot), or null
+  /// when it follows the selected tank (a person always sets it to match).
+  int? valveSlot;
+
+  /// Demo world: the pump's water source is empty, so no water arrives.
+  bool sourceDry = false;
+
+  /// Demo world: seconds after the motor starts before water reaches the tank.
+  static const primeDelaySec = 8;
+
+  /// The tank the running motor fills: the valve's slot's sensor and input.
+  /// Nothing while the pipe fills after a start, or with the source dry.
   (Uint8List, int)? get fillTarget {
-    if (!motorRunning) return null;
-    final s = slots[active];
+    if (!motorRunning || sourceDry || (on && runSeconds < primeDelaySec)) {
+      return null;
+    }
+    final v = valveSlot;
+    final s = slots[v != null && v < slotMax && slots[v] != null ? v : active];
     if (s == null || s.node == nodeNone) return null;
     final n = nodes[s.node];
     return n == null ? null : (n.mac, s.sensor);
@@ -493,6 +516,7 @@ class PumpSim {
     },
     'buzz': [buzzFlags, buzzEvents, ...buzzSounds, quietStart, quietEnd],
     'af': [afFlags, afGap, for (final w in afWindows) w.toJson()],
+    'flowCheck': [flowFlags, flowPrimeSec],
     'wifiSsid': wifiSsid,
     'wifiPass': wifiPass,
     'alertKey': alertKey == null ? null : hexOf(alertKey!),
@@ -571,6 +595,14 @@ class PumpSim {
       ..afWindows = [
         for (final w in af.skip(2)) SimWindow.fromJson(w as List),
       ];
+    // Missing from a world saved before flow sensors: the defaults, as the
+    // firmware does without tl_flow/cfg.
+    final flow = (j['flowCheck'] as List?)?.cast<int>();
+    if (flow != null) {
+      p
+        ..flowFlags = flow[0]
+        ..flowPrimeSec = flow[1];
+    }
     return p;
   }
 
@@ -730,7 +762,7 @@ class PumpSim {
       _setError(TankLinkUuids.pumpErrNotPaired);
       return;
     }
-    final blocker = _startBlocker(false);
+    final blocker = _startBlocker(false, TankLinkUuids.causeButton);
     if (blocker == TankLinkUuids.pumpErrTankUnconfirmed &&
         !_confirmWindowOpen) {
       // Amber: a second hold within 10 s starts anyway.
@@ -789,10 +821,24 @@ class PumpSim {
 
   bool get updateInProgress => _upd.job == _Job.install || otaActive;
 
-  int _startBlocker(bool confirmed) {
+  static bool _manual(int cause) =>
+      cause == TankLinkUuids.causeApp || cause == TankLinkUuids.causeButton;
+
+  int _startBlocker(bool confirmed, int cause) {
     if (updateInProgress) return 10; // updating: not an error
     if (blocks.isNotEmpty || otaActive) return TankLinkUuids.pumpErrBlocked;
-    if (slotFull(active)) return TankLinkUuids.pumpErrTankFull;
+    if (_manual(cause) && flowDetect) {
+      // The fill goes wherever the valve points (pump_flow).
+      final present = [
+        for (var i = 0; i < slotMax; i++)
+          if (slots[i] != null) i,
+      ];
+      if (present.isNotEmpty && present.every(slotFull)) {
+        return TankLinkUuids.pumpErrTankFull;
+      }
+    } else if (slotFull(active)) {
+      return TankLinkUuids.pumpErrTankFull;
+    }
     if (!confirmed && slotUnconfirmedFull(active)) {
       return TankLinkUuids.pumpErrTankUnconfirmed;
     }
@@ -821,7 +867,7 @@ class PumpSim {
   void setPump(bool wantOn, int cause, {bool beep = true, bool confirmed = false}) {
     if (!powered) return;
     if (wantOn) {
-      final blocker = _startBlocker(confirmed);
+      final blocker = _startBlocker(confirmed, cause);
       if (blocker != TankLinkUuids.pumpErrNone) {
         _denyStart(blocker, cause);
         return;
@@ -833,6 +879,7 @@ class PumpSim {
       fillStartedBy = cause;
       onSince = DateTime.now();
       lastError = 0;
+      _flowOnStart(cause);
       notify(Chr.tank);
     }
     if (!wantOn && on) {
@@ -842,8 +889,15 @@ class PumpSim {
         _raiseAlert(TankLinkUuids.alertTankFull, _fillArg(active, ran));
       } else if (cause == TankLinkUuids.causeAutoOff) {
         _raiseAlert(TankLinkUuids.alertAutoOff, _fillArg(active, ran));
+      } else if (cause == TankLinkUuids.causeNoFlow) {
+        _raiseAlert(TankLinkUuids.alertNoWater, _fillArg(active, ran));
+      } else if (cause == TankLinkUuids.causeFlowStopped) {
+        _raiseAlert(TankLinkUuids.alertWaterStopped, _fillArg(active, ran));
       }
       _afOnStop(fillStartedBy, cause);
+      _flowStopAt = DateTime.now();
+      _offFlowSince = null;
+      _offFlowDone = false;
     }
     if (!wantOn) onSince = null;
     on = wantOn;
@@ -864,6 +918,10 @@ class PumpSim {
         _buzz(TankLinkUuids.buzzEventTankFull);
       case TankLinkUuids.causeAutoOff:
         _buzz(TankLinkUuids.buzzEventAutoOff);
+      case TankLinkUuids.causeNoFlow:
+      case TankLinkUuids.causeFlowStopped:
+      case TankLinkUuids.causeWrongTank:
+        return; // their alert sounds
       default:
         _buzz(
           started
@@ -911,6 +969,7 @@ class PumpSim {
     _pollOnline();
     _startDueSchedule();
     _afPoll();
+    _flowPoll();
     _enforceAutoOff();
     _pollOta();
     _pollUpdate();
@@ -1079,6 +1138,25 @@ class PumpSim {
     return raw & 0x01 != 0;
   }
 
+  bool slotHasFlow(int slot) {
+    final node = slotNode(slot);
+    return node != nodeNone && nodes[node]!.mode == TankLinkUuids.sensorModeFlow;
+  }
+
+  /// The paddle pulls pin 2 low while water arrives.
+  bool slotIsFlowing(int slot, int raw) => slotHasFlow(slot) && raw & 0x02 == 0;
+
+  /// Every tank has a flow sensor (pump_tanks_flow_detect).
+  bool get flowDetect {
+    var n = 0;
+    for (var i = 0; i < slotMax; i++) {
+      if (slots[i] == null) continue;
+      if (!slotHasFlow(i)) return false;
+      n++;
+    }
+    return n > 0;
+  }
+
   bool slotIsLow(int slot, int raw) {
     if (!canAutoFill(slot)) return false;
     final s = slots[slot]!;
@@ -1144,6 +1222,9 @@ class PumpSim {
       slotFresh(slot) && slotIsLow(slot, nodes[slotNode(slot)]!.flags);
 
   bool slotOnline(int slot) => nodeOnline(slotNode(slot));
+
+  bool slotFlowing(int slot) =>
+      slotFresh(slot) && slotIsFlowing(slot, nodes[slotNode(slot)]!.flags);
 
   void _restoreLast(int n) {
     final node = nodes[n];
@@ -1222,7 +1303,7 @@ class PumpSim {
     final isActive = n == activeNode;
     if (isActive) {
       _clearUnconfirmedError();
-      if (slotIsFull(active, flags) && on) {
+      if (slotIsFull(active, flags) && on && _activeFullStops) {
         setPump(false, TankLinkUuids.causeTankFull);
       }
     }
@@ -1397,7 +1478,8 @@ class PumpSim {
   (int, int) _afStep() {
     var wait = 0xFFFF;
     final slot = autoFillSlot;
-    final selected = slot == active;
+    final detect = flowDetect;
+    final selected = slot == active || detect;
     if (slot != _afSlot || !selected) {
       _afSlot = slot;
       _afArmed = false;
@@ -1452,6 +1534,7 @@ class PumpSim {
         return (TankLinkUuids.afStateCooldown, (left.inSeconds + 59) ~/ 60);
       }
     }
+    if (detect && !switchTank(slot)) return (TankLinkUuids.afStateBusy, wait);
     _afArmed = false;
     setPump(true, TankLinkUuids.causeAutoFill);
     return (on ? TankLinkUuids.afStateFilling : TankLinkUuids.afStateWatching, wait);
@@ -1482,12 +1565,157 @@ class PumpSim {
     }
   }
 
+  // ---- Flow sensors (pump_flow) ----
+
+  int _flowTarget = 0;
+  bool _flowManual = false;
+  bool _flowCheck = false;
+  bool _flowAlways = false;
+  bool _flowPastFull = false;
+  bool _flowSeen = false;
+  DateTime? _flowLostSince;
+  DateTime? _flowWrongSince;
+
+  /// Seconds the water took to arrive in the last fill that saw it.
+  int? flowLastArrival;
+
+  /// A restart counts as a stop (the pump sends Stop at boot).
+  DateTime? _flowStopAt;
+  DateTime? _offFlowSince;
+  bool _offFlowAfterStop = false;
+  bool _offFlowDone = false;
+
+  void _flowOnStart(int cause) {
+    _flowTarget = active;
+    _flowManual = _manual(cause);
+    _flowAlways = flowDetect;
+    _flowPastFull = _flowManual && _flowAlways && slotFull(active);
+    _flowCheck =
+        (flowFlags & TankLinkUuids.flowDryRun != 0 || _flowAlways) &&
+        slotHasFlow(active);
+    _flowSeen = false;
+    _flowLostSince = _flowWrongSince = _offFlowSince = null;
+    _offFlowDone = false;
+  }
+
+  bool get _activeFullStops => !(_flowPastFull && on && active == _flowTarget);
+
+  List<int> get _presentSlots => [
+    for (var i = 0; i < slotMax; i++)
+      if (slots[i] != null) i,
+  ];
+
+  void _follow(int slot) {
+    if (slot == active || !slotHasFlow(slot)) return;
+    active = slot;
+    _onActiveChanged();
+    notify(Chr.tanks);
+    notify(Chr.tank);
+    notify(Chr.sensors);
+    _save();
+  }
+
+  void _stopWrongTank(int went) {
+    final target = _flowTarget;
+    setPump(false, TankLinkUuids.causeWrongTank);
+    _setError(TankLinkUuids.pumpErrWrongTank);
+    _raiseAlert(TankLinkUuids.alertWrongTank, (target & 7) | ((went & 7) << 3));
+    switchTank(went);
+  }
+
+  void _flowPoll() {
+    final now = DateTime.now();
+    final flowing = _presentSlots.where(slotFlowing).firstOrNull;
+    if (on) {
+      final full = _presentSlots
+          .where((s) => slotFlowing(s) && slotFull(s))
+          .firstOrNull;
+      if (full != null) {
+        if (!_flowManual &&
+            full != _flowTarget &&
+            slotHasFlow(_flowTarget) &&
+            !slotFlowing(_flowTarget)) {
+          _stopWrongTank(full);
+          return;
+        }
+        _follow(full);
+        setPump(false, TankLinkUuids.causeTankFull);
+        return;
+      }
+      if (flowing != null && !_flowSeen) {
+        _flowSeen = true;
+        flowLastArrival = runSeconds;
+        notify(Chr.settings);
+      }
+      if (flowing != null && slotHasFlow(active) && !slotFlowing(active)) {
+        if (_flowManual) {
+          _follow(flowing);
+          _flowWrongSince = null;
+        } else if (_flowWrongSince == null) {
+          _flowWrongSince = now;
+        } else if (now.difference(_flowWrongSince!).inSeconds >=
+            TankLinkUuids.flowWrongTankSec) {
+          _stopWrongTank(flowing);
+          return;
+        }
+      } else {
+        _flowWrongSince = null;
+      }
+      if (!_flowCheck ||
+          !(_flowAlways || flowFlags & TankLinkUuids.flowDryRun != 0)) {
+        return;
+      }
+      if (!_flowSeen) {
+        if (runSeconds >= flowPrimeSec) {
+          setPump(false, TankLinkUuids.causeNoFlow);
+          _setError(TankLinkUuids.pumpErrNoWater);
+        }
+        return;
+      }
+      if (flowing != null) {
+        _flowLostSince = null;
+      } else if (_flowLostSince == null) {
+        _flowLostSince = now;
+      } else if (now.difference(_flowLostSince!).inSeconds >=
+          TankLinkUuids.flowLostSec) {
+        setPump(false, TankLinkUuids.causeFlowStopped);
+        _setError(TankLinkUuids.pumpErrWaterStopped);
+      }
+      return;
+    }
+    final offFlowing =
+        starterType == TankLinkUuids.starterNone ? null : flowing;
+    if (offFlowing == null) {
+      _offFlowSince = null;
+      _offFlowDone = false;
+      return;
+    }
+    const grace = Duration(seconds: 60);
+    if (_offFlowSince == null) {
+      _offFlowSince = now;
+      final stop = _flowStopAt ?? bootAt;
+      _offFlowAfterStop = now.difference(stop) < grace;
+    }
+    if (_offFlowDone || now.difference(_offFlowSince!) < grace) return;
+    _offFlowDone = true;
+    // The pretend motor stops whenever the pump sends Stop.
+    _raiseAlert(
+      TankLinkUuids.alertWaterOff,
+      (offFlowing & 7) | (_offFlowAfterStop ? 0x08 : 0),
+    );
+    _setError(TankLinkUuids.pumpErrWaterOff);
+  }
+
   // ---- Alerts (pump_alert) ----
 
   void _raiseAlert(int type, int arg) {
     if (type == TankLinkUuids.alertPowerCut ||
         type == TankLinkUuids.alertTankOffline ||
-        type == TankLinkUuids.alertSensorRemoved) {
+        type == TankLinkUuids.alertSensorRemoved ||
+        type == TankLinkUuids.alertNoWater ||
+        type == TankLinkUuids.alertWaterStopped ||
+        type == TankLinkUuids.alertWrongTank ||
+        type == TankLinkUuids.alertWaterOff) {
       _buzz(TankLinkUuids.buzzEventAlert);
     } else if (type == TankLinkUuids.alertBatteryLow) {
       _buzz(TankLinkUuids.buzzEventBatteryLow);

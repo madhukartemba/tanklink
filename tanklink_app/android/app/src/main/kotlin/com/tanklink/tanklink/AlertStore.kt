@@ -24,8 +24,9 @@ object AlertStore {
     }
 
     private const val PREFS = "tanklink_alerts"
-    // Alert types 1..5 and 7 notify by default (6, the test, always does).
-    private val DEFAULT_TYPES = setOf(1, 2, 3, 4, 5, 7)
+    // Alert types 1..5 and 7..11 notify by default (6, the test, always does).
+    // Same as TankLinkUuids.alertDefaultTypes.
+    private val DEFAULT_TYPES = setOf(1, 2, 3, 4, 5, 7, 8, 9, 10, 11)
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

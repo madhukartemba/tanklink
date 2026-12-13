@@ -26,7 +26,7 @@ class _AlertsScreenState extends State<AlertsScreen>
   bool _notifications = false;
   bool _scan = false;
   bool _batteryOk = false;
-  List<int> _types = const [1, 2, 3, 4, 5, 7];
+  List<int> _types = TankLinkUuids.alertDefaultTypes;
   bool _sending = false;
 
   static const _typeNames = {
@@ -36,6 +36,10 @@ class _AlertsScreenState extends State<AlertsScreen>
     TankLinkUuids.alertTankOffline: 'Tank sensor out of range',
     TankLinkUuids.alertBatteryLow: 'Tank sensor battery low',
     TankLinkUuids.alertSensorRemoved: 'Tank sensor removed',
+    TankLinkUuids.alertNoWater: 'No water reached the tank',
+    TankLinkUuids.alertWaterStopped: 'Water stopped during a fill',
+    TankLinkUuids.alertWrongTank: 'Water went to another tank',
+    TankLinkUuids.alertWaterOff: 'Water arriving with the pump off',
   };
 
   @override

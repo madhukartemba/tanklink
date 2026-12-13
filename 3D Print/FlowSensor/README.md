@@ -128,4 +128,9 @@ This version relies on gravity to swing the paddle back, so the pipe has to be r
 
 Connect the two cable wires to the tank sensor's **D3 and GND**, the "almost empty" float input (see [`tank_node/WIRING.md`](../../tank_node/WIRING.md)). Add a 100 nF capacitor across D3 and GND to stop a bouncing contact from waking the sensor over and over.
 
-**Firmware:** the tank sensor's float modes today read D3 as an almost-empty float or a second tank. There is no "flow" mode yet. Until there is, the pump will treat this switch as a float.
+**Firmware:** in the app, set the sensor's second input to **Flow sensor** (Tank sensors → the sensor). The tank firmware needs nothing new: it sends D3's level as before, and the pump reads it as "water arriving" (D3 low). The full float stays on D2. What the pump does with it (`pump_node/main/pump_flow.c`, `docs/PROTOCOL.md`, *Flow sensors*):
+
+- It stops the pump when no water arrives within the time set (2 minutes by default) or when the water stops arriving, so the pump doesn't run dry. Each sends an alert. With a flow sensor on every tank this check is always on.
+- With a flow sensor on every tank, you don't select the tank before a fill: the pump sees which tank the water goes to and follows it. Auto-fill selects its own tank. A schedule or auto-fill whose water goes to another tank stops, with an alert.
+- A tank that gets water and reads full stops the pump, even if it isn't the selected tank.
+- Water arriving for a minute with the pump off raises an alert (a stuck starter, or another source), and the pump sends Stop again if it had just stopped.

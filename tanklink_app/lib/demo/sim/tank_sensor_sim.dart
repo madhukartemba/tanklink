@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'sim_bytes.dart';
 
 /// What the sensor's second input is wired to.
-enum Pin2 { none, emptyFloat, secondTank }
+enum Pin2 { none, emptyFloat, secondTank, flow }
 
 /// A pretend tank sensor: the tank (or two) it sits on, its floats, battery
 /// and radio. It sends a status to its pump every update interval and when a
@@ -29,6 +29,10 @@ class TankSensorSim {
   double levelA;
   double levelB;
   Pin2 pin2;
+
+  /// Water is coming in on input 1's tank (the world sets it every step):
+  /// a flow paddle on input 2 closes.
+  bool inflow = false;
   int battery;
   List<int> fw;
   final int hwRev = 1;
@@ -87,6 +91,7 @@ class TankSensorSim {
       Pin2.none => true,
       Pin2.emptyFloat => _aboveEmpty,
       Pin2.secondTank => _fullB,
+      Pin2.flow => !inflow,
     };
     if (pin2High) f |= 0x02;
     if (_buttonFlag) f |= 0x04;

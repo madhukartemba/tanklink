@@ -4,17 +4,21 @@
  * Which tank sensors are paired to this pump, and the tanks they watch.
  *
  * A sensor node is one tank board (one MAC, two float pins). Its float mode
- * says what its second pin means: nothing, "almost empty", or the full float
- * of a second tank. A tank slot is one logical tank: a node plus which pin is
- * its full float, a name, and its own auto-off.
+ * says what its second pin means: nothing, "almost empty", the full float
+ * of a second tank, or a flow paddle on the tank's inlet (closed while water
+ * arrives). A tank slot is one logical tank: a node plus which pin is its
+ * full float, a name, and its own auto-off.
  *
  * Invariants (kept by every change):
  *  - With no nodes there is exactly one slot, with node PUMP_NODE_NONE. It
  *    keeps the name and auto-off for a pump that runs without a sensor.
  *  - With nodes, every slot belongs to a node; each node has a sensor-0 slot,
  *    and a sensor-1 slot only in two-tank mode.
- *  - The active slot is always present. Only the active slot's tank can block
- *    a start or stop a running fill.
+ *  - The active slot is always present. It is the tank the valve or lever
+ *    points at. Only the active slot's tank can block a start or stop a
+ *    running fill, except that a tank whose flow sensor sees water arriving
+ *    stops it too when full (pump_flow.c), and with a flow sensor on every
+ *    tank the pump finds the tank by itself (pump_tanks_flow_detect).
  *
  * The radio side (tokens, last packet per node) is in lora_link.c, indexed by
  * the same node index.
@@ -42,6 +46,10 @@ extern "C" {
 #define PUMP_SENSOR_MODE_OFF 0
 #define PUMP_SENSOR_MODE_EMPTY 1
 #define PUMP_SENSOR_MODE_TWO 2
+/* Pin 2 is a flow paddle on the tank's inlet: LOW (contact closed) while
+ * water arrives. The tank has one slot, like OFF and EMPTY. */
+#define PUMP_SENSOR_MODE_FLOW 3
+#define PUMP_SENSOR_MODE_MAX PUMP_SENSOR_MODE_FLOW
 
 typedef struct {
     uint8_t present;
@@ -105,6 +113,10 @@ uint8_t pump_tanks_mode(void);
 /** Select a present slot. A different slot is rejected while the pump is running. */
 esp_err_t pump_tanks_select(uint8_t slot, bool pump_running);
 
+/** Select [slot] during a fill: its flow sensor shows the water goes there
+ * (pump_flow.c). Only for a tank with a flow sensor. */
+esp_err_t pump_tanks_follow(uint8_t slot);
+
 esp_err_t pump_tanks_rename(uint8_t slot, const uint8_t *name, size_t len);
 
 /** Auto-off for one slot, PUMP_AUTO_OFF_MIN_MIN to PUMP_AUTO_OFF_MAX_MIN minutes (clamped). */
@@ -118,6 +130,20 @@ bool pump_tanks_slot_is_full(uint8_t slot, uint8_t raw_flags);
 
 /** True when [raw_flags] (from the active node) say the active tank is full. */
 bool pump_tanks_active_is_full(uint8_t raw_flags);
+
+/* ---- Flow sensors ---- */
+
+/** [slot]'s sensor is in flow mode: its pin 2 says whether water arrives. */
+bool pump_tanks_slot_has_flow(uint8_t slot);
+/** True when [raw_flags] (from the slot's node) say water is arriving. False
+ * for a tank without a flow sensor. */
+bool pump_tanks_slot_is_flowing(uint8_t slot, uint8_t raw_flags);
+/**
+ * Every tank has a flow sensor: the pump finds the tank a fill goes to by
+ * itself, so a manual start doesn't depend on the selection and auto-fill
+ * selects its tank before it starts.
+ */
+bool pump_tanks_flow_detect(void);
 
 /* ---- Auto-fill ----
  * Any tank with a sensor can fill itself when it runs low. "Low" is the

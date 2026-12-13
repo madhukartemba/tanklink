@@ -24,8 +24,123 @@ String _tankName(PumpSession session, TankSlot slot) =>
 String _modeLabel(int mode) => switch (mode) {
   TankLinkUuids.sensorModeEmpty => 'Almost-empty float',
   TankLinkUuids.sensorModeTwo => 'Two tanks',
+  TankLinkUuids.sensorModeFlow => 'Full float and flow sensor',
   _ => 'Full float only',
 };
+
+/// The flow checks' times the app offers for the water to arrive.
+const flowPrimeChoices = [20, 30, 45, 60, 90, 120, 180, 300, 600, 900];
+
+Future<void> _pickPrimeTime(BuildContext context) async {
+  final session = context.read<PumpSession>();
+  final current = session.flowPrimeSec;
+  final choices = {...flowPrimeChoices, current}.toList()..sort();
+  final arrival = session.flowLastArrivalSec;
+  final picked = await showDialog<int>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('Time for the water'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(
+            [
+              'How long the water may take to reach the tank after the pump '
+                  'starts. Pick a bit more than it really takes.',
+              if (arrival != null)
+                'Last fill: it took ${formatRunTime(arrival)}.',
+            ].join(' '),
+            style: TextStyle(
+              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              height: 1.35,
+            ),
+          ),
+        ),
+        RadioGroup<int>(
+          groupValue: current,
+          onChanged: Haptics.choose((v) => Navigator.pop(ctx, v)),
+          child: Column(
+            children: [
+              for (final sec in choices)
+                RadioListTile<int>(
+                  value: sec,
+                  title: Text(formatRunTime(sec)),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  if (picked == null || picked == current || !context.mounted) return;
+  try {
+    await session.setFlowCheck(primeSec: picked);
+  } catch (e) {
+    if (context.mounted) _snack(context, _err(e));
+  }
+}
+
+/// The flow sensors' dry-run protection: on/off and how long the water may
+/// take to arrive.
+class _FlowCheckSection extends StatelessWidget {
+  const _FlowCheckSection({required this.session});
+
+  final PumpSession session;
+
+  Future<void> _toggle(BuildContext context, bool on) async {
+    try {
+      await session.setFlowCheck(dryRun: on);
+    } catch (e) {
+      if (context.mounted) _snack(context, _err(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final arrival = session.flowLastArrivalSec;
+    final always = session.flowDetect;
+    final checking = session.flowDryRun || always;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TitleWithHelp(
+          title: 'Flow sensors',
+          topic: Help.dryRun,
+          style: text.titleMedium,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Stop if no water arrives'),
+          subtitle: Text(
+            always
+                ? 'Always on with a flow sensor on every tank: the pump finds '
+                      'the tank by its water.'
+                : 'So the pump doesn’t run dry when the source is empty or '
+                      'the pump lost its prime.',
+          ),
+          value: checking,
+          onChanged: session.ready && !always
+              ? Haptics.toggle((v) => _toggle(context, v))
+              : null,
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          enabled: session.ready && checking,
+          title: const Text('Time for the water to arrive'),
+          subtitle: Text(
+            [
+              formatRunTime(session.flowPrimeSec),
+              if (arrival != null) 'last fill took ${formatRunTime(arrival)}',
+            ].join(' · '),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => _pickPrimeTime(context),
+        ),
+      ],
+    );
+  }
+}
 
 /// Open the pump's LoRa pair window and wait for a tank sensor.
 Future<void> pairTankSensor(BuildContext context) async {
@@ -130,7 +245,40 @@ class TankSensorScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          if (session.multiTank) ...[
+          if (session.multiTank && session.flowDetect) ...[
+            TitleWithHelp(
+              title: 'Fill which tank',
+              topic: Help.fillWhichTank,
+              style: text.titleMedium,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Every tank has a flow sensor, so the pump finds the tank '
+              'itself: it fills whichever tank the valve or lever is set to.',
+              style: TextStyle(color: scheme.onSurfaceVariant, height: 1.35),
+            ),
+            for (final slot in session.tanks)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  session.slotFlowing(slot)
+                      ? Icons.water_drop_rounded
+                      : Icons.water_drop_outlined,
+                  color: session.slotFlowing(slot)
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
+                ),
+                title: Text(_tankName(session, slot)),
+                subtitle: Text(
+                  [
+                    _slotLine(session, slot),
+                    if (slot.index == session.activeSlot)
+                      session.pumpOn ? 'Filling' : 'Filled last',
+                  ].join(' · '),
+                ),
+              ),
+            const Divider(height: 28),
+          ] else if (session.multiTank) ...[
             TitleWithHelp(
               title: 'Fill which tank',
               topic: Help.fillWhichTank,
@@ -214,6 +362,10 @@ class TankSensorScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => _pickUpdateInterval(context),
           ),
+          if (session.anyFlowSensor) ...[
+            const Divider(height: 28),
+            _FlowCheckSection(session: session),
+          ],
         ],
       ),
     );
@@ -227,7 +379,11 @@ class TankSensorScreen extends StatelessWidget {
         : session.slotIsFull(slot)
         ? 'Full'
         : 'Not full';
-    return '$state · sensor #${sensor.shortId}';
+    return [
+      state,
+      if (session.slotFlowing(slot)) 'Water arriving',
+      'sensor #${sensor.shortId}',
+    ].join(' · ');
   }
 }
 
@@ -455,6 +611,8 @@ class TankSensorDetailScreen extends StatelessWidget {
                       ? (slot.sensor == 0 ? 'Float 1' : 'Float 2')
                       : 'Full float',
                   if (online) session.slotIsFull(slot) ? 'Full' : 'Not full',
+                  if (online && sensor.hasFlow)
+                    sensor.flowing ? 'Water arriving' : 'No water arriving',
                   if (slot.index == session.activeSlot && session.multiTank)
                     'Selected',
                 ].join(' · '),
@@ -500,6 +658,15 @@ class TankSensorDetailScreen extends StatelessWidget {
                     'Each float is the full sensor for its own tank.',
                   ),
                   value: TankLinkUuids.sensorModeTwo,
+                ),
+                RadioListTile<int>(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Flow sensor'),
+                  subtitle: Text(
+                    'A flow paddle on the tank’s inlet. The pump sees when '
+                    'water arrives, and stops if it doesn’t.',
+                  ),
+                  value: TankLinkUuids.sensorModeFlow,
                 ),
               ],
             ),

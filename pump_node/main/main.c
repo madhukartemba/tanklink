@@ -25,6 +25,7 @@
 #include "board.h"
 #include "buzzer.h"
 #include "pump_autofill.h"
+#include "pump_flow.h"
 #include "pump_buzz.h"
 #include "gatt_svr.h"
 #include "pump_control.h"
@@ -429,6 +430,7 @@ void app_main(void)
     }
     soft(pump_tanks_init(), "tanks");
     soft(pump_autofill_init(), "auto-fill");
+    soft(pump_flow_init(), "flow");
     soft(pump_history_init(), "history");
     soft(pump_battery_log_init(), "battery log");
     if (pump_runlog_interrupted_this_boot()) {

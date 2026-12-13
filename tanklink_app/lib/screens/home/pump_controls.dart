@@ -60,6 +60,10 @@ class PumpControls extends StatelessWidget {
                       enabled: ready && session.canStartPump,
                       label: session.pumpUpdating
                           ? 'Updating…'
+                          : ready && session.flowDetect
+                          ? (session.allTanksFull
+                                ? 'Every tank is full'
+                                : 'Slide to start')
                           : ready &&
                                 session.tankBound &&
                                 session.tankOnline &&

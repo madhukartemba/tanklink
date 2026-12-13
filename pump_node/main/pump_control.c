@@ -14,6 +14,7 @@
 #include "pump_clock.h"
 #include "pump_config.h"
 #include "pump_errors.h"
+#include "pump_flow.h"
 #include "pump_ota.h"
 #include "pump_pair.h"
 #include "pump_runlog.h"
@@ -157,9 +158,27 @@ static void deny_start(uint8_t code, pump_cause_t cause)
     gatt_svr_notify_tank();
 }
 
+static bool is_manual(pump_cause_t cause)
+{
+    return cause == PUMP_CAUSE_APP || cause == PUMP_CAUSE_BUTTON;
+}
+
+/* Every tank reads full: nowhere for a fill to go. */
+static bool every_tank_full(void)
+{
+    const unsigned count = pump_tanks_count();
+    for (unsigned nth = 0; nth < count; nth++) {
+        uint8_t slot;
+        if (!pump_tanks_slot_at(nth, &slot, NULL) || !lora_link_slot_full(slot)) {
+            return false;
+        }
+    }
+    return count > 0;
+}
+
 /** Returns the reason the pump may not start now, or PUMP_ERR_NONE.
  * [confirmed]: the user chose to start although the last reading was full. */
-static uint8_t start_blocker(bool confirmed)
+static uint8_t start_blocker(bool confirmed, pump_cause_t cause)
 {
     if (pump_update_in_progress()) {
         return PUMP_ERR_UPDATING;
@@ -167,8 +186,14 @@ static uint8_t start_blocker(bool confirmed)
     if (relay_control_is_blocked() || pump_ota_is_active()) {
         return PUMP_ERR_BLOCKED;
     }
-    /* Only the selected tank counts: with a lever, others may already be full. */
-    if (lora_link_active_tank_full()) {
+    if (is_manual(cause) && pump_tanks_flow_detect()) {
+        /* A flow sensor on every tank: the fill goes wherever the valve
+         * points and stops at once if that tank is full (pump_flow). */
+        if (every_tank_full()) {
+            return PUMP_ERR_TANK_FULL;
+        }
+    } else if (lora_link_active_tank_full()) {
+        /* Only the selected tank counts: with a lever, others may already be full. */
         return PUMP_ERR_TANK_FULL;
     }
     /* Full when last heard, but not confirmed since (a restart, or the
@@ -182,7 +207,7 @@ static uint8_t start_blocker(bool confirmed)
 uint8_t pump_control_start_blocker(void)
 {
     lock();
-    const uint8_t blocker = start_blocker(false);
+    const uint8_t blocker = start_blocker(false, PUMP_CAUSE_BUTTON);
     unlock();
     return blocker;
 }
@@ -206,6 +231,10 @@ static void buzz_for(bool on, pump_cause_t cause)
     case PUMP_CAUSE_AUTO_OFF:
         pump_buzz(PUMP_BUZZ_AUTO_OFF);
         return;
+    case PUMP_CAUSE_NO_FLOW:
+    case PUMP_CAUSE_FLOW_STOPPED:
+    case PUMP_CAUSE_WRONG_TANK:
+        return; /* their alert sounds */
     default:
         pump_buzz(on ? PUMP_BUZZ_PUMP_START : PUMP_BUZZ_PUMP_STOP);
         return;
@@ -215,7 +244,7 @@ static void buzz_for(bool on, pump_cause_t cause)
 static void set_state(bool on, bool beep, pump_cause_t cause, bool confirmed)
 {
     if (on) {
-        const uint8_t blocker = start_blocker(confirmed);
+        const uint8_t blocker = start_blocker(confirmed, cause);
         if (blocker != PUMP_ERR_NONE) {
             ESP_LOGW(TAG, "Start denied, error %u", blocker);
             deny_start(blocker, cause);
@@ -234,6 +263,7 @@ static void set_state(bool on, bool beep, pump_cause_t cause, bool confirmed)
         s_fill_started_by = (uint8_t)cause;
         s_on_since_us = esp_timer_get_time();
         s_last_error = PUMP_ERR_NONE;
+        pump_flow_on_start(cause);
         pump_runlog_on_start();
         gatt_svr_notify_tank();
     }
@@ -246,13 +276,20 @@ static void set_state(bool on, bool beep, pump_cause_t cause, bool confirmed)
             .stopped_by = (uint8_t)cause,
         };
         pump_history_add(&fill);
-        /* Only these two stops are news: the others are the user's own doing. */
+        /* Only these stops are news: the others are the user's own doing
+         * (a wrong tank is raised by pump_flow, with both tanks). */
         if (cause == PUMP_CAUSE_TANK_FULL) {
             pump_alert_raise(TL_ALERT_TANK_FULL, PUMP_ALERT_FILL_ARG(fill.slot, fill.ran_sec));
         } else if (cause == PUMP_CAUSE_AUTO_OFF) {
             pump_alert_raise(TL_ALERT_AUTO_OFF, PUMP_ALERT_FILL_ARG(fill.slot, fill.ran_sec));
+        } else if (cause == PUMP_CAUSE_NO_FLOW) {
+            pump_alert_raise(TL_ALERT_NO_WATER, PUMP_ALERT_FILL_ARG(fill.slot, fill.ran_sec));
+        } else if (cause == PUMP_CAUSE_FLOW_STOPPED) {
+            pump_alert_raise(TL_ALERT_WATER_STOPPED,
+                             PUMP_ALERT_FILL_ARG(fill.slot, fill.ran_sec));
         }
         pump_autofill_on_stop(s_fill_started_by, cause);
+        pump_flow_on_stop();
     }
     if (!on) {
         s_on_since_us = 0;
@@ -413,6 +450,7 @@ void pump_control_poll(void)
     pump_runlog_poll(s_on, pump_control_run_seconds());
     start_due_schedule();
     pump_autofill_poll();
+    pump_flow_poll();
     enforce_auto_off();
     unlock();
 }

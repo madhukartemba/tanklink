@@ -8,6 +8,7 @@
 #include "pump_clock.h"
 #include "pump_config.h"
 #include "pump_control.h"
+#include "pump_flow.h"
 #include "pump_ota.h"
 #include "pump_update.h"
 #include "pump_pair.h"
@@ -64,7 +65,8 @@ size_t gatt_payload_settings(uint8_t out[GATT_SETTINGS_READ_LEN])
 {
     /* run(4) serial(5) led starter pulse_ms(2), then usage: flow_dlpm(2)
      * watts(2) price_centi(2) currency(4), then auto_update(1) name(24),
-     * then tank_update_sec(2) */
+     * then tank_update_sec(2), then flow sensors: flags(1) prime_sec(2)
+     * last_arrival_sec(2) */
     put_u32(&out[0], pump_control_run_seconds());
     memcpy(&out[4], pump_pair_serial(), TANKLINK_SERIAL_LEN + 1);
     out[9] = pump_config_led_brightness();
@@ -79,6 +81,10 @@ size_t gatt_payload_settings(uint8_t out[GATT_SETTINGS_READ_LEN])
     memset(&out[24], 0, PUMP_NAME_MAX);
     strncpy((char *)&out[24], pump_config_name(), PUMP_NAME_MAX);
     put_u16(&out[24 + PUMP_NAME_MAX], pump_config_tank_beat_sec());
+    uint8_t *f = &out[26 + PUMP_NAME_MAX];
+    f[0] = pump_flow_flags();
+    put_u16(&f[1], pump_flow_prime_sec());
+    put_u16(&f[3], pump_flow_last_arrival_sec());
     return GATT_SETTINGS_READ_LEN;
 }
 

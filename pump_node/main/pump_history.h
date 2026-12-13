@@ -27,6 +27,10 @@ typedef enum {
     PUMP_CAUSE_SYSTEM = 7, /* update, pairing, unpair or factory reset */
     PUMP_CAUSE_AUTO_FILL = 8, /* the tank ran low (start only) */
     PUMP_CAUSE_AUTO_FILL_TIME = 9, /* auto-fill's allowed time ended (stop only) */
+    /* Flow sensors (pump_flow.c), stop only: */
+    PUMP_CAUSE_NO_FLOW = 10,       /* no water reached a tank within the time allowed */
+    PUMP_CAUSE_FLOW_STOPPED = 11,  /* water stopped arriving during the fill */
+    PUMP_CAUSE_WRONG_TANK = 12,    /* a schedule or auto-fill's water went to another tank */
 } pump_cause_t;
 
 typedef struct {

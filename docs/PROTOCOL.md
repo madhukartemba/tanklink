@@ -63,6 +63,8 @@ Minor 11: tank update interval (Cmd `0xAF`, appended to Settings, Tank and Senso
 
 Minor 12: "tank was full, not confirmed" (Tank pump flags bit 1, Cmd `0x01`'s confirm byte, error 11; see *Full, but not confirmed* below).
 
+Minor 13: flow sensors (float mode 3, Cmd `0xB2`, flow fields appended to Settings, causes 10–12, alerts 8–11, errors 12–15; see *Flow sensors* below).
+
 Advertised names: pump `TankLink-XXXX` (last 4 hex of MAC), tank `TL-Tank-XXXX`. The tank also puts its `tank_id` in manufacturer data under company ID `0xFFFF`.
 
 **Pump advertising** (minor 2): flags, the complete name, and manufacturer data under company ID `0xFFFF` with one **state byte**: bit 0 = a phone can add it now (pairing window open), bit 1 = paired. The service UUID is in the scan response. The pump re-advertises whenever the state changes, so the app's Add pump screen shows *Ready to add* or *Not in pairing mode* without connecting, and waits for the window to open. Earlier firmware sends no manufacturer data.
@@ -113,7 +115,7 @@ Byte 0 is the opcode. Unknown opcodes and writes shorter than listed are rejecte
 | `0xA4` | Select active tank slot (rejected for a different slot while running) | `slot(1)` |
 | `0xA5` | Rename tank slot | `slot(1) name(≤16, UTF-8)` |
 | `0xA6` | Set a tank slot's auto-off. Always on: clamped to 1–240 | `slot(1) minutes(1)` |
-| `0xA7` | Set a sensor's float mode (see Sensors). Leaving two-tank mode deletes that sensor's second tank and its schedules, refused while the pump fills it | `sensor_id(6) mode(1)` |
+| `0xA7` | Set a sensor's float mode 0–3 (see Sensors). Leaving two-tank mode deletes that sensor's second tank and its schedules, refused while the pump fills it | `sensor_id(6) mode(1)` |
 | `0xA8` | Auto-fill on/off for a tank (see below). One tank per pump: on moves it from any other tank. Turning it on is refused for a tank without a sensor | `slot(1) on(1)` |
 | `0xA9` | Save the usage settings (see Settings) | `flow_dlpm(u16) watts(u16) price_centi(u16) currency(4)` |
 | `0xAA` | Check for a pump update now (Wi-Fi, see Wifi) | none |
@@ -123,6 +125,7 @@ Byte 0 is the opcode. Unknown opcodes and writes shorter than listed are rejecte
 | `0xAE` | Name the pump (minor 8). Refused if empty, longer than 24 bytes, not valid UTF-8 or containing control characters; leading and trailing spaces are dropped | `name` (UTF-8, 1–24 bytes) |
 | `0xAF` | Set how often every tank sensor sends an update (minor 11). Refused outside 5–1800 s. The app offers 5 s–30 min (under 1 min marked for testing). Each sensor switches after its next update (it learns the value from the pump's ACK, see LoRa) | `seconds(u16)` |
 | `0xB1` | Play a buzzer sound now, whatever the buzzer settings (the app's preview). Refused for an unknown sound | `sound(1)` (see Buzzer) |
+| `0xB2` | Flow sensor checks (minor 13): `flags` bit 0 = stop when no water arrives (default on; always on with a flow sensor on every tank, whatever the bit); `prime_sec` = how long after a start the water may take to reach a tank, 20–900 s (default 120). Refused for an unknown flag or a time out of range. Saved in NVS `tl_flow/cfg`; read back at the end of Settings | `flags(1) prime_sec(u16)` |
 | `0xE0` | Clear last error | — |
 | `0xE1` | Dismiss the interrupted-fill notice | — |
 | `0xF0` | Unpair every phone: clears every phone's token, so all phones must add the pump again. The app no longer sends it (Remove only forgets the pump on that phone); factory reset does the same and more | — |
@@ -137,9 +140,11 @@ Maximum write length is 18 bytes.
 
 Minor 5 appends `auto_update(1)` to both the read and the write: 1 = the pump installs an update it found by itself, but only when it is unlikely to get in the way: the pump has been off for 10 minutes, it has been up for 10 minutes, no fill schedule is due in the next 60 minutes (with schedules set, the clock must be known), and a tank that fills by itself is not low. A failed try waits 6 hours. On by default (from pump 0.28.1); it does nothing until the pump has Wi-Fi.
 
-Read, 50 bytes (read and notify; the pump notifies whenever a setting or its name changes, to signed-in phones):
+Read, 55 bytes (read and notify; the pump notifies whenever a setting or its name changes, to signed-in phones):
 
-`run_secs(u32) serial(4 chars + NUL) led_brightness(1) starter_type(1) relay_pulse_ms(u16) flow_dlpm(u16) watts(u16) price_centi(u16) currency(4) auto_update(1) name(24) tank_update_sec(u16)`
+`run_secs(u32) serial(4 chars + NUL) led_brightness(1) starter_type(1) relay_pulse_ms(u16) flow_dlpm(u16) watts(u16) price_centi(u16) currency(4) auto_update(1) name(24) tank_update_sec(u16) flow_flags(1) flow_prime_sec(u16) flow_last_arrival_sec(u16)`
+
+- **Flow checks** (minor 13): `flow_flags` and `flow_prime_sec` as set with Cmd `0xB2`. `flow_last_arrival_sec`: how long the water took to reach a tank in the last fill that saw it since the pump started (`0xFFFF` = none yet), so the app can suggest a time. Notified when it changes.
 
 - **Tank updates** (minor 11): seconds between tank sensor updates, for every sensor of this pump (default 300). Set with Cmd `0xAF`. Saved in NVS `pump/tank_beat`.
 
@@ -161,7 +166,7 @@ The same 21 bytes are read, notified (when any phone changes them) and written: 
 
 - `flags`: bit 0 = buzzer on (off silences every event), bit 1 = quiet hours on, bit 2 = the button, "start refused" and "tank switched" still sound in quiet hours.
 - `events`: bit *i* = event *i* sounds. `sounds[i]` = the sound for event *i*, 0–8.
-- Events: 0 button (a press, and the 1 s mark when the pump can start), 1 started from the app, 2 stopped from the app (and by pairing, an update or unpair), 3 tank full, 4 auto-off, 5 auto-fill (it started a fill, or stopped one at the end of its allowed time), 6 a schedule started a fill, 7 start refused (from the button, or from the app; automatic starts that are refused stay quiet), 8 alerts (power cut, tank offline, sensor removed), 9 pairing (a phone or tank pairing window opened, or a phone or tank paired), 10 a phone signed in, 11 the pump started up, 12 tank switched (a double tap on the button selected the next tank), 13 tank battery low (with the battery-low alert: at most every 8 hours per sensor).
+- Events: 0 button (a press, and the 1 s mark when the pump can start), 1 started from the app, 2 stopped from the app (and by pairing, an update or unpair), 3 tank full, 4 auto-off, 5 auto-fill (it started a fill, or stopped one at the end of its allowed time), 6 a schedule started a fill, 7 start refused (from the button, or from the app; automatic starts that are refused stay quiet), 8 alerts (power cut, tank offline, sensor removed, and the flow alerts: no water, water stopped, wrong tank, water with the pump off), 9 pairing (a phone or tank pairing window opened, or a phone or tank paired), 10 a phone signed in, 11 the pump started up, 12 tank switched (a double tap on the button selected the next tank), 13 tank battery low (with the battery-low alert: at most every 8 hours per sensor).
 - Sounds (an active buzzer: only timing differs): 0 click (70 ms), 1 tick (20 ms), 2 long (280 ms), 3 double, 4 triple, 5 rising (short, short, long), 6 falling (long, short), 7 chirp (four fast ticks), 8 alarm (six beeps, about 1.5 s).
 - Quiet hours run from start to end in pump-local time (past midnight when the end is earlier); start and end must differ, even when quiet hours are off. Without a known time they don't apply.
 - Defaults: on, every event but 10, quiet hours off (22:00–07:00), button sounds in quiet hours on. Sounds: click, long, click, rising, double, triple, long, double, alarm, chirp, tick, click, click, double.
@@ -234,9 +239,22 @@ After the entries: `auto_fill_slot(1)`, the one tank that fills itself when low 
 
 **Auto-fill** (one tank per pump, and only while it is the selected tank, so the valve or lever must already point at it; the pump never switches tanks for it): the pump starts when that tank runs low, and stops when it is full or on auto-off (or when its allowed time ends, if set; see AutoFill). "Low" is the almost-empty float dropping when the tank has one (the pin-1 tank of a sensor in almost-empty mode); a tank with only its full float is low as soon as that float drops, so it is kept topped up. It starts once per drop: it is armed when the tank is seen above that float (on a reading sent since the pump started, never one restored from flash) and fires on the next drop, so a tank that is already low after a restart, a manual stop, selecting it or moving auto-fill to it waits for the next one, or for Arm. Turning auto-fill on for a tank arms it at once. While the pump runs another fill, auto-fill waits for it to stop. At least `gap_min` (default 15 minutes) after any stop. An automatic fill that stops any way other than "tank full", the end of its allowed time or a stop for pairing or an update (so auto-off, the app, the button) pauses auto-fill until the tank is next seen full or Arm is sent, so a dry source or a stuck float can't keep starting the pump. The tank must be online, and nothing starts during pairing or an update.
 
+With a flow sensor on every tank (see *Flow sensors*) auto-fill doesn't need its tank selected: it selects it itself when it starts (refused, and waits, if another fill is running). The valve or lever must still point at it; if the water goes elsewhere the fill stops (*wrong tank*) and pauses auto-fill.
+
 Up to 8 slots. With no sensor paired there is exactly one slot (`sensor_index` `0xFF`), holding the name and auto-off for running without a sensor. Otherwise every slot has a sensor, each sensor has a pin-1 slot, and a pin-2 slot only in two-tank mode. A new sensor adds one slot; the first one takes over the sensorless slot.
 
-**Only the selected tank** blocks a start when full or stops a running fill. Other tanks may be full (a lever or valve picks the tank). Selecting another slot (Cmd `0xA4`) is refused while the pump runs. A schedule switches to its slot before starting.
+**Only the selected tank** blocks a start when full or stops a running fill. Other tanks may be full (a lever or valve picks the tank). Selecting another slot (Cmd `0xA4`) is refused while the pump runs. A schedule switches to its slot before starting. With a flow sensor on every tank a start from the app or the button is the exception: see *Flow sensors*.
+
+**Flow sensors** (minor 13). A sensor in float mode 3 has its full float on pin 1 and a flow paddle (a reed switch, closed while water comes in) on pin 2: pin 2 **low** = water is arriving at that tank. The tank wakes on the change and reports at once, like a float. The pump (`pump_flow.c`) checks every half second while it runs:
+
+- **Follow the water.** A fill started from the app or the button whose water shows up at another tank selects that tank (Tanks is notified), so its float, auto-off and history apply.
+- **Wrong tank.** A schedule or auto-fill whose water shows up at another tank for 15 s (while its own tank's paddle sees none) stops: cause 12, error 14, alert 10. The pump then selects the tank the water went to.
+- **Overflow.** A tank that sees water and reads full stops the pump at once (cause 4, the history names that tank), whichever tank is selected. For a schedule or auto-fill whose own tank saw no water it is a wrong tank instead.
+- **No water** (`flow_flags` bit 0, only when the selected tank has a flow sensor at the start; always on with a flow sensor on every tank): no water at any tank within `flow_prime_sec` of the start stops the pump: cause 10, error 12, alert 8. A dry source, a closed valve or a pump that lost its prime.
+- **Water stopped** (the same switch): after water has arrived, none at any tank for 20 s stops the pump: cause 11, error 13, alert 9.
+- **Water with the pump off:** water at a tank for 60 s while the pump is off raises alert 11 once (until it stops) and error 15. If the pump stopped (or started up) less than 60 s before the water came, or the tank is full, the pump sends Stop to the starter again. Not checked with starter type 0 (the motor is run by hand).
+
+With a flow sensor on **every** tank, a start from the app or the button is refused as full (error 1) only when every tank is full: the valve decides where the water goes, and the pump follows it. If the selected tank was full at the start, its float doesn't stop that fill (the water may be going elsewhere): the pump stops if the water reaches it, and the no-water check (always on here) stops a fill no tank sees within `flow_prime_sec`, so a paddle that fails to close can't leave a fill unwatched for longer than that. Once the pump follows the water to another tank, that tank's float stops it as usual. A selected tank that was full when last heard but not confirmed since still asks first (error 11). Schedules and auto-fill keep the normal rule for their own tank.
 
 **Full, but not confirmed** (minor 12). A full reading from an online sensor is "full" (error 1, start refused for everyone). That includes the reading saved before a restart (NVS `tl_tank/last<N>`) while it is inside the sensor's offline window, dated by the DS3231: a restart doesn't make it less true. If the sensor went offline while full, or the saved reading is past that window (or the pump has no clock to date it; it is read anyway), and no packet came since, the tank is *full, not confirmed* (Tank pump flags bit 1):
 
@@ -255,7 +273,7 @@ A confirmed start still stops when the tank next reports full, or at auto-off. E
 | --- | --- | --- |
 | 0 | 1 | sensor index (stable while paired; used by Tanks) |
 | 1 | 6 | sensor id (tank MAC) |
-| 7 | 1 | float mode: 0 = second float off, 1 = almost-empty float, 2 = two tanks (pin 2 is a second tank's full float) |
+| 7 | 1 | float mode: 0 = second float off, 1 = almost-empty float, 2 = two tanks (pin 2 is a second tank's full float), 3 = flow sensor (pin 2 low while water arrives; minor 13) |
 | 8 | 1 | raw LoRa flags of its last packet |
 | 9 | 1 | battery % |
 | 10 | 1 | online |
@@ -285,7 +303,7 @@ Each fill:
 | 10 | 1 | stopped by (cause) |
 | 11 | 1 | reserved, 0 |
 
-Causes: 0 unknown, 1 app, 2 pump button, 3 schedule, 4 tank full, 5 auto-off, 6 power cut or restart, 7 update / pairing / unpair / factory reset, 8 auto-fill (start only), 9 auto-fill's allowed time ended (stop only). A fill cut by a power cut is added at the next boot with start cause 0 and stop cause 6. Notified when a fill is added. Cleared by factory reset.
+Causes: 0 unknown, 1 app, 2 pump button, 3 schedule, 4 tank full, 5 auto-off, 6 power cut or restart, 7 update / pairing / unpair / factory reset, 8 auto-fill (start only), 9 auto-fill's allowed time ended (stop only), 10 no water arrived, 11 water stopped arriving, 12 water went to another tank (stop only, minor 13). A fill cut by a power cut is added at the next boot with start cause 0 and stop cause 6. Notified when a fill is added. Cleared by factory reset.
 
 ### Battery (read + notify, authed)
 
@@ -351,10 +369,14 @@ An alert is `seq(1) type(1) arg(1)` plus a 4-byte **tag** that proves this pump 
 | 5 | A sensor's battery is at or below 20 % (at most every 8 hours per sensor, even if it recovers in between) | battery (below) |
 | 6 | Test alert (Cmd `0xAD`) | `0xFF` |
 | 7 | A tank sensor was removed because its tank went into pairing mode (see *Leaving a pump* below) | sensor index (0–3) |
+| 8 | No water reached the tank: the pump stopped (minor 13, *Flow sensors*) | fill |
+| 9 | Water stopped arriving: the pump stopped | fill |
+| 10 | A schedule or auto-fill's water went to another tank: the pump stopped | bits 0–2 the tank it was for, bits 3–5 the tank the water went to |
+| 11 | Water is arriving at a tank with the pump off | bits 0–2 the tank; bit 3 = it kept coming after the pump stopped (the starter may be stuck), else it started with the pump off |
 
-`arg` is signed by the tag with the rest of the alert. For types 1–3 ("fill"): bits 0–2 are the tank slot and bits 3–7 are how long the fill ran, in 5-minute steps (0 = under 5 minutes, 31 = 155 minutes or more). For type 5 ("battery"): bits 0–1 are the sensor index and bits 2–7 are the battery percentage divided by 2. The app turns these into text such as "Tank 1 is full. The pump stopped after about 40 minutes, about 480 litres."
+`arg` is signed by the tag with the rest of the alert. For types 1–3, 8 and 9 ("fill"): bits 0–2 are the tank slot and bits 3–7 are how long the fill ran, in 5-minute steps (0 = under 5 minutes, 31 = 155 minutes or more). For type 5 ("battery"): bits 0–1 are the sensor index and bits 2–7 are the battery percentage divided by 2. The app turns these into text such as "Tank 1 is full. The pump stopped after about 40 minutes, about 480 litres."
 
-Only a stop by "tank full" or by auto-off is an alert; stops from the app, the button or the system are the user's own action.
+Only a stop by "tank full", auto-off or a flow check is an alert; stops from the app, the button or the system are the user's own action.
 
 **Alert key (`0x12`, read, signed in):** 16 bytes, one random key per pump shared by its paired phones. It is made the first time a signed-in phone reads it. It is replaced when phones are removed (unpair, *Sign out other phones*, factory reset), so a removed phone's key stops working.
 
@@ -428,7 +450,7 @@ The link key is sent in the clear once, in PAIR. Someone listening during that p
 
 Versioning: a receiver drops packets whose major differs from its own. Within a major, new fields go before the tag (after the key in PAIR), and receivers ignore bytes they don't know.
 
-Flags: bit 0 = sensor 1 pin HIGH, bit 1 = sensor 2 pin HIGH, bit 2 = button, bit 3 = tank in pairing mode. Pins have internal pull-ups. The **pump** decides what a level means (full / empty / second tank), not the tank.
+Flags: bit 0 = sensor 1 pin HIGH, bit 1 = sensor 2 pin HIGH, bit 2 = button, bit 3 = tank in pairing mode. Pins have internal pull-ups. The **pump** decides what a level means (full / empty / second tank / water arriving), not the tank.
 
 Exchange:
 

@@ -253,8 +253,12 @@ class _PumpCard extends StatelessWidget {
       final s = p.runSeconds;
       final water = p.starterType == TankLinkUuids.starterNone
           ? ' (starter not set: no water)'
+          : p.sourceDry
+          ? ' (source dry: no water)'
           : '';
       parts.add('Running ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}$water');
+    } else if (p.motorRunning) {
+      parts.add('Off, but the motor runs (starter stuck)');
     } else {
       parts.add('Off');
     }
@@ -314,6 +318,41 @@ class _PumpCard extends StatelessWidget {
           p.rtcBatteryOk = v;
           world.changed();
         }),
+        if (p.slots.whereType<SimSlot>().length > 1) ...[
+          const Text('The valve sends the water to'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: [
+              ChoiceChip(
+                label: const Text('The selected tank'),
+                selected: p.valveSlot == null,
+                onSelected: (_) {
+                  p.valveSlot = null;
+                  world.changed();
+                },
+              ),
+              for (var i = 0; i < p.slots.length; i++)
+                if (p.slots[i] case final s?)
+                  ChoiceChip(
+                    label: Text(s.name.isEmpty ? 'Tank ${i + 1}' : s.name),
+                    selected: p.valveSlot == i,
+                    onSelected: (_) {
+                      p.valveSlot = i;
+                      world.changed();
+                    },
+                  ),
+            ],
+          ),
+        ],
+        _switch('Water source dry', p.sourceDry, (v) {
+          p.sourceDry = v;
+          world.changed();
+        }),
+        _switch('Starter stuck on', p.starterStuck, (v) {
+          p.starterStuck = v;
+          world.changed();
+        }),
       ],
     );
   }
@@ -336,6 +375,7 @@ class _TankCard extends StatelessWidget {
       if (t.bleOpen) 'Bluetooth open',
       'next update in ${t.nextSend.difference(DateTime.now()).inSeconds.clamp(0, 99999)} s',
       'floats ${t.flags.toRadixString(2).padLeft(4, '0')}',
+      if (t.pin2 == Pin2.flow) t.inflow ? 'water arriving' : 'no water',
     ].join(' · ');
     return _Section(
       title: '${t.label} #${t.serial} · ${t.fw.join('.')}',
@@ -367,6 +407,7 @@ class _TankCard extends StatelessWidget {
             ButtonSegment(value: Pin2.none, label: Text('Nothing')),
             ButtonSegment(value: Pin2.emptyFloat, label: Text('Low float')),
             ButtonSegment(value: Pin2.secondTank, label: Text('2nd tank')),
+            ButtonSegment(value: Pin2.flow, label: Text('Flow')),
           ],
           selected: {t.pin2},
           onSelectionChanged: (s) {

@@ -186,6 +186,9 @@ extension PumpApi on PumpSim {
     final n = utf8.encode(name);
     out.addAll([...n, ...List.filled(TankLinkUuids.pumpNameMax - n.length, 0)]);
     putU16(out, tankBeatSec);
+    out.add(flowFlags);
+    putU16(out, flowPrimeSec);
+    putU16(out, flowLastArrival ?? TankLinkUuids.flowArrivalNone);
     return out;
   }
 
@@ -557,6 +560,21 @@ extension PumpApi on PumpSim {
         _save();
         return ApiStatus.ok;
 
+      case TankLinkUuids.cmdFlowCheck:
+        if (body.length < 1 + TankLinkUuids.flowCheckLen) return ApiStatus.len;
+        final flags = body[1];
+        final prime = getU16(body, 2);
+        if (flags & ~TankLinkUuids.flowDryRun != 0 ||
+            prime < TankLinkUuids.flowPrimeMinSec ||
+            prime > TankLinkUuids.flowPrimeMaxSec) {
+          return ApiStatus.refused;
+        }
+        flowFlags = flags;
+        flowPrimeSec = prime;
+        notify(Chr.settings);
+        _save();
+        return ApiStatus.ok;
+
       case TankLinkUuids.cmdTestAlert:
         _raiseAlert(TankLinkUuids.alertTest, 0xFF);
         return ApiStatus.ok;
@@ -633,7 +651,7 @@ extension PumpApi on PumpSim {
         if (node < 0 || body.length < 8) return ApiStatus.len;
         final mode = body[7];
         final n = nodes[node]!;
-        if (mode > TankLinkUuids.sensorModeTwo) return ApiStatus.refused;
+        if (mode > TankLinkUuids.sensorModeMax) return ApiStatus.refused;
         if (n.mode != mode) {
           if (n.mode == TankLinkUuids.sensorModeTwo && on) {
             final second = _findSlot(node, 1);

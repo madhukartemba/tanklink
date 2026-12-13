@@ -45,6 +45,9 @@ String stopReasonLabel(int cause) => switch (cause) {
   TankLinkUuids.causePower => 'Power cut or restart',
   TankLinkUuids.causeSystem => 'Stopped for an update or setup',
   TankLinkUuids.causeAutoFillTime => 'Allowed time ended',
+  TankLinkUuids.causeNoFlow => 'No water arrived',
+  TankLinkUuids.causeFlowStopped => 'Water stopped arriving',
+  TankLinkUuids.causeWrongTank => 'Water went to another tank',
   _ => 'Stopped',
 };
 

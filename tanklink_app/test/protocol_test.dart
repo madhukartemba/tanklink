@@ -115,9 +115,15 @@ void main() {
         ...'Kitchen'.codeUnits,
         ...List.filled(17, 0), // the pump's name (minor 8)
         ...[0x05, 0x00], // tank updates every 5 s (minor 11)
+        1, // flow check flags: dry-run on (minor 13)
+        ...[0xb4, 0x00], // 180 s for the water to arrive
+        ...[0x2a, 0x00], // it took 42 s last time
       ];
       final s = PumpSettings.parse(read)!;
       expect(s.tankUpdateSec, 5);
+      expect(s.dryRunCheck, isTrue);
+      expect(s.flowPrimeSec, 180);
+      expect(s.flowLastArrivalSec, 42);
       expect(s.autoUpdate, isTrue);
       expect(s.name, 'Kitchen');
       expect(s.usage.flowLpm, 38);
@@ -145,6 +151,22 @@ void main() {
     test('returns null when too short', () {
       expect(PumpSettings.parse(List.filled(10, 0)), isNull);
       expect(PumpSettings.parse(List.filled(49, 0)), isNull);
+      expect(PumpSettings.parse(List.filled(54, 0)), isNull);
+    });
+
+    test('Cmd 0xB2 sets the flow checks: flags, then u16 seconds', () {
+      expect(PumpSettings.encodeFlowCheck(dryRun: true, primeSec: 300), [
+        0xB2,
+        0x01,
+        0x2c,
+        0x01,
+      ]);
+      expect(PumpSettings.encodeFlowCheck(dryRun: false, primeSec: 120), [
+        0xB2,
+        0x00,
+        0x78,
+        0x00,
+      ]);
     });
 
     test('Cmd 0xAF sets the tank update interval (u16 seconds)', () {
@@ -163,8 +185,12 @@ void main() {
         0, // auto_update
         ...List.filled(24, 0), // no name yet
         0x2c, 0x01, // 300 s
+        0, 0x78, 0x00, // dry-run off, 120 s
+        0xff, 0xff, // no water seen since the pump started
       ])!;
       expect(s.tankUpdateSec, 300);
+      expect(s.dryRunCheck, isFalse);
+      expect(s.flowLastArrivalSec, isNull);
       expect(s.usage.flowLpm, isNull);
       expect(s.usage.pricePerKwh, isNull);
       expect(s.usage.pumpWatts, 750);
@@ -370,11 +396,13 @@ void main() {
       required int index,
       required List<int> id,
       int age = 42,
+      int mode = TankLinkUuids.sensorModeTwo,
+      int raw = 0x02, // sensor 2 pin high
     }) => [
       index,
       ...id,
-      TankLinkUuids.sensorModeTwo,
-      0x02, // raw flags: sensor 2 pin high
+      mode,
+      raw,
       87, // battery
       1, // online
       age & 0xff, age >> 8,
@@ -443,6 +471,22 @@ void main() {
         ]),
         isNull,
       );
+    });
+
+    test('flow mode is 3: pin 2 low while water arrives', () {
+      List<TankSensor> parse(int raw) => TankSensor.parseList([
+        1,
+        TankLinkUuids.sensorMax,
+        ...entry(index: 0, id: idA, mode: 3, raw: raw),
+        0,
+        0x05, 0x00, 0x1e, 0x00,
+      ])!;
+      final flowing = parse(0x01).single; // full float high, paddle closed
+      expect(flowing.mode, TankLinkUuids.sensorModeFlow);
+      expect(flowing.hasFlow, isTrue);
+      expect(flowing.flowing, isTrue);
+      expect(parse(0x03).single.flowing, isFalse);
+      expect(TankSensor.encodeMode('a4cf1234e501', 3).last, 3);
     });
 
     test('entry length matches the constant', () {

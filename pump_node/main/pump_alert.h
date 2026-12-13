@@ -35,6 +35,11 @@ typedef enum {
     TL_ALERT_BATTERY_LOW = 5,  /* a sensor's battery is low; arg = sensor index */
     TL_ALERT_TEST = 6,         /* from the app's "Send test alert" */
     TL_ALERT_SENSOR_REMOVED = 7, /* a tank went into pairing mode and the pump dropped its sensor; arg = sensor index */
+    /* Flow sensors (pump_flow.c): */
+    TL_ALERT_NO_WATER = 8,      /* stopped: no water reached the tank; arg = fill arg */
+    TL_ALERT_WATER_STOPPED = 9, /* stopped: water stopped arriving mid-fill; arg = fill arg */
+    TL_ALERT_WRONG_TANK = 10,   /* stopped: an automatic fill's water went to another tank */
+    TL_ALERT_WATER_OFF = 11,    /* water is arriving at a tank while the pump is off */
 } tl_alert_type_t;
 
 #define PUMP_ALERT_LOG_MAX 8
@@ -43,10 +48,19 @@ typedef enum {
  *  TANK_FULL, AUTO_OFF, POWER_CUT: bits 0-2 the tank slot (0-7), bits 3-7 how
  *    long the fill ran in 5-minute steps (0 = under 5 min, 31 = 155 min or more).
  *  BATTERY_LOW: bits 0-1 the sensor index (0-3), bits 2-7 the battery % / 2.
+ *  NO_WATER, WATER_STOPPED: the same as TANK_FULL.
+ *  WRONG_TANK: bits 0-2 the tank the fill was for, bits 3-5 the tank the
+ *    water went to.
+ *  WATER_OFF: bits 0-2 the tank, bit 3 set when it kept coming after the
+ *    pump stopped a fill (the stop may not have reached the motor: the pump
+ *    sent Stop again), clear when it started with the pump off.
  *  TANK_OFFLINE: the tank slot. SENSOR_REMOVED: the sensor index (0-3). TEST: 0xFF. */
 #define PUMP_ALERT_FILL_ARG(slot, ran_sec) \
     ((uint8_t)(((slot) & 7) | ((((ran_sec) / 300) > 31 ? 31 : ((ran_sec) / 300)) << 3)))
 #define PUMP_ALERT_BATTERY_ARG(sensor, pct) ((uint8_t)(((sensor) & 3) | (((pct) / 2) << 2)))
+#define PUMP_ALERT_WRONG_TANK_ARG(target, went) ((uint8_t)(((target) & 7) | (((went) & 7) << 3)))
+#define PUMP_ALERT_WATER_OFF_ARG(slot, after_stop) \
+    ((uint8_t)(((slot) & 7) | ((after_stop) ? 0x08 : 0)))
 
 void pump_alert_init(void);
 

@@ -123,6 +123,9 @@ class DemoWorld extends ChangeNotifier {
         t.levelB = (t.levelB - usePerMin * dt / 60).clamp(0, 100);
       }
     }
+    for (final t in tanks) {
+      t.inflow = false;
+    }
     for (final p in pumps) {
       final target = p.fillTarget;
       if (target == null) continue;
@@ -133,10 +136,12 @@ class DemoWorld extends ChangeNotifier {
         t.levelB = (t.levelB + add).clamp(0, 100);
       } else {
         t.levelA = (t.levelA + add).clamp(0, 100);
+        t.inflow = true;
       }
     }
     for (final t in tanks) {
-      // A float that moves wakes the tank: it reports at once.
+      // A float or the flow paddle that moves wakes the tank: it reports at
+      // once.
       if (t.updateFloats() && t.key != null) t.nextSend = now;
       _tankStep(t, now);
     }
@@ -365,7 +370,38 @@ class DemoWorld extends ChangeNotifier {
     // A sensor nobody has paired yet: try "Add tank sensor" with it.
     final spare = TankSensorSim(id: _newId(0x23), label: 'Spare sensor', levelA: 70);
 
-    for (final p in [home, farm]) {
+    // "Flats": a flow sensor on both tanks, so the pump sees where the valve
+    // sends the water.
+    final upper = TankSensorSim(
+      id: _newId(0x24),
+      label: 'Upper tank sensor',
+      levelA: 45,
+      pin2: Pin2.flow,
+      battery: 91,
+      rssiBase: -84,
+    );
+    final lower = TankSensorSim(
+      id: _newId(0x25),
+      label: 'Lower tank sensor',
+      levelA: 70,
+      pin2: Pin2.flow,
+      battery: 88,
+      rssiBase: -90,
+    );
+    final flats = PumpSim(deviceId: _newId(0x13), fw: [0, 36, 0])
+      ..name = 'Flats'
+      ..starterType = TankLinkUuids.starterSinglePhase
+      ..flowDlpm = 300;
+    flats.seedSensor(upper, TankLinkUuids.sensorModeFlow);
+    flats.seedSensor(lower, TankLinkUuids.sensorModeFlow);
+    flats.slots[0]!.name = 'Upper';
+    flats.slots[1]!.name = 'Lower';
+    flats.autoFillSlot = 0;
+    _seedHistory(flats, slots: [0, 1]);
+    _seedBattery(flats, 0, 91);
+    _seedBattery(flats, 1, 88);
+
+    for (final p in [home, farm, flats]) {
       final token = randomBytes(16);
       p.phones[0] = token;
       saved.add(
@@ -378,8 +414,8 @@ class DemoWorld extends ChangeNotifier {
         ),
       );
     }
-    pumps.addAll([home, farm, fresh]);
-    tanks.addAll([roof, garden, farmTank, spare]);
+    pumps.addAll([home, farm, fresh, flats]);
+    tanks.addAll([roof, garden, farmTank, spare, upper, lower]);
 
     await saveSavedPumps(saved);
     final prefs = await SharedPreferences.getInstance();

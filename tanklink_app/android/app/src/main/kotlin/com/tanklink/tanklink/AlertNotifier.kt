@@ -21,7 +21,7 @@ import javax.crypto.spec.SecretKeySpec
  */
 object AlertNotifier {
     private const val CHANNEL = "alerts" // tank full, battery low, test
-    private const val CHANNEL_URGENT = "alerts_urgent" // power cut, auto-off, sensor offline
+    private const val CHANNEL_URGENT = "alerts_urgent" // power cut, auto-off, sensor offline, water
 
     const val TANK_FULL = 1
     const val AUTO_OFF = 2
@@ -30,6 +30,10 @@ object AlertNotifier {
     const val BATTERY_LOW = 5
     const val TEST = 6
     const val SENSOR_REMOVED = 7
+    const val NO_WATER = 8
+    const val WATER_STOPPED = 9
+    const val WRONG_TANK = 10
+    const val WATER_OFF = 11
 
     /** First 4 bytes of HMAC-SHA256(key, deviceId || seq || type || arg). Same as
      * make_tag in pump_node/main/pump_alert.c and alertTag in protocol.dart. */
@@ -124,6 +128,19 @@ object AlertNotifier {
                 "Charge it or check the solar panel soon."
             SENSOR_REMOVED -> "${sensorName(p, arg and 3)} removed" to
                 "It went into pairing mode, so the pump dropped it. Pair it again if this wasn't you."
+            NO_WATER -> "No water reached $tank" to
+                "The pump stopped so it doesn't run dry. Check the water source, the pump's prime and the valve."
+            WATER_STOPPED -> "Water stopped reaching $tank" to
+                "The pump stopped after ${duration(arg)} so it doesn't run dry. Check the water source and the pipe."
+            WRONG_TANK -> "Water went to ${tankName(p, (arg shr 3) and 7)}" to
+                "The pump stopped: the fill was for $tank. Set the valve to $tank."
+            WATER_OFF -> if (arg and 0x08 != 0) {
+                "Water still reaching $tank" to
+                    "The pump stopped, but its sensor still sees water. TankLink sent Stop again. Check the motor is off."
+            } else {
+                "Water reaching $tank with the pump off" to
+                    "Someone may have started the motor at the panel, or the flow sensor is stuck."
+            }
             TEST -> "Test alert" to "This is how a TankLink alert looks."
             else -> return false
         }
@@ -133,7 +150,8 @@ object AlertNotifier {
         }
         // Things that need action get the louder channel.
         val urgent = type == POWER_CUT || type == AUTO_OFF || type == TANK_OFFLINE ||
-            type == SENSOR_REMOVED
+            type == SENSOR_REMOVED || type == NO_WATER || type == WATER_STOPPED ||
+            type == WRONG_TANK || type == WATER_OFF
         val channel = if (urgent) CHANNEL_URGENT else CHANNEL
 
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

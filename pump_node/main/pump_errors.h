@@ -25,6 +25,12 @@ extern "C" {
  * The app can start anyway after asking; the button needs a second hold.
  * Automatic starts are refused. No light code: not a fault. */
 #define PUMP_ERR_TANK_UNCONFIRMED 11
+/* Flow sensors (pump_flow.c). No light codes (the LED counts to 9): the
+ * app shows them, with an alert and the alert sound. */
+#define PUMP_ERR_NO_WATER      12 /* Stopped: no water reached the tank in time */
+#define PUMP_ERR_WATER_STOPPED 13 /* Stopped: water stopped arriving mid-fill */
+#define PUMP_ERR_WRONG_TANK    14 /* Stopped: a schedule or auto-fill's water went to another tank */
+#define PUMP_ERR_WATER_OFF     15 /* Water is arriving at a tank with the pump off */
 
 #ifdef __cplusplus
 }

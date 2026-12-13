@@ -47,6 +47,15 @@ Same flash pattern as the tank: **N short red flashes**, a long pause, then the 
 | **8** | Clock lost power | The DS3231 oscillator-stopped flag is set: its CR2032 coin cell is flat or missing. The code clears when the phone sets the time, but the pump keeps reporting "clock lost power since start" (Tank status byte 54), so the app shows a *Clock battery flat* banner until the pump next starts with a good clock. |
 | **9** | Clock chip not answering | A later read or write of the DS3231 failed. |
 
+Errors **12–15** come from flow sensors (a sensor in flow mode; see `PROTOCOL.md`, *Flow sensors*). They have no light code (the light counts to 9): the app shows a banner, and each comes with an alert and the alert sound. They clear at the next start.
+
+| Code | Name | When |
+| --- | --- | --- |
+| **12** | No water | The pump stopped: no water reached a tank within the time set (Tank sensors → Time for the water to arrive). A dry source, a closed valve, or a pump that lost its prime |
+| **13** | Water stopped | The pump stopped: water was arriving, then none came for 20 s |
+| **14** | Wrong tank | A schedule or auto-fill stopped because its water went to another tank: the valve or lever points elsewhere. The pump selects that tank |
+| **15** | Water with the pump off | Water kept arriving at a tank for a minute with the pump off. If it came right after a stop, or the tank is full, the pump sends Stop again. Check the starter (a stuck contactor) or whatever else feeds the tank |
+
 Error **11** (*Tank may be full*) has no light code: the selected tank was full when last heard and that reading is too old to trust: its sensor went offline, or the pump restarted and the saved reading is past the sensor's offline window (or the pump has no clock to date it). The app asks before starting; the button needs a second hold (below); a schedule is skipped. It clears when the tank reports or another tank is selected. See `PROTOCOL.md` (*Full, but not confirmed*).
 
 ### Factory reset (not an error code)

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../ble/tanklink_uuids.dart';
 import '../diag/app_log.dart';
 
 /// Dart side of the Android alert code (MainActivity.kt, AlertStore.kt):
@@ -40,10 +41,10 @@ class AlertBridge {
   static Future<void> setEnabled(bool on) =>
       _call<bool>('setEnabled', {'on': on});
 
-  /// Alert types that notify (pump_alert.h types 1 to 5, and 7).
+  /// Alert types that notify (pump_alert.h types 1 to 5, and 7 to 11).
   static Future<List<int>> types() async =>
       (await _call<List<Object?>>('types'))?.cast<int>() ??
-      const [1, 2, 3, 4, 5, 7];
+      TankLinkUuids.alertDefaultTypes;
 
   static Future<void> setTypes(List<int> types) =>
       _call<bool>('setTypes', {'types': types});

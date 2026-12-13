@@ -16,6 +16,7 @@
 #include "pump_config.h"
 #include "pump_control.h"
 #include "pump_factory.h"
+#include "pump_flow.h"
 #include "pump_ota.h"
 #include "pump_pair.h"
 #include "pump_runlog.h"
@@ -264,6 +265,16 @@ static pump_api_err_t run_command(pump_api_session_t *s, const uint8_t *body, si
 
     case TANKLINK_CMD_TEST_ALERT:
         pump_alert_raise(TL_ALERT_TEST, 0xFF);
+        return PUMP_API_OK;
+
+    case TANKLINK_CMD_FLOW_CHECK:
+        if (len < 1 + TANKLINK_FLOW_CHECK_LEN) {
+            return PUMP_API_ERR_LEN;
+        }
+        if (pump_flow_set(body[1], (uint16_t)(body[2] | (body[3] << 8))) != ESP_OK) {
+            return PUMP_API_ERR_REFUSED; /* unknown flags, or a time out of range */
+        }
+        gatt_svr_notify_settings();
         return PUMP_API_OK;
 
     case TANKLINK_CMD_UPDATE_CHECK:

@@ -204,6 +204,15 @@ class PumpSession extends ChangeNotifier {
   /// Seconds between tank sensor updates, for every sensor of this pump.
   int tankUpdateSec = TankLinkUuids.tankUpdateDefaultSec;
 
+  /// Flow sensors: stop when no water arrives within [flowPrimeSec] of a
+  /// start, or when it stops arriving (the pump's setting).
+  bool flowDryRun = true;
+  int flowPrimeSec = TankLinkUuids.flowPrimeDefaultSec;
+
+  /// Seconds the water took to reach a tank in the pump's last fill that saw
+  /// it (since the pump started), null if none.
+  int? flowLastArrivalSec;
+
   BluetoothDevice? _device;
   PumpChr? _info;
   BluetoothCharacteristic? _pair;
@@ -285,6 +294,42 @@ class PumpSession extends ChangeNotifier {
     for (final t in tanks)
       if (t.node == sensor.index) t,
   ];
+
+  /// [slot]'s sensor has a flow paddle on its inlet.
+  bool slotHasFlow(TankSlot slot) => sensorForSlot(slot)?.hasFlow ?? false;
+
+  /// [slot]'s flow sensor is online and says water is arriving.
+  bool slotFlowing(TankSlot slot) {
+    final s = sensorForSlot(slot);
+    return s != null && s.flowing && sensorOnline(s);
+  }
+
+  /// Tanks whose flow sensor sees water now.
+  List<TankSlot> get flowingTanks => [
+    for (final t in tanks)
+      if (slotFlowing(t)) t,
+  ];
+
+  /// At least one sensor has a flow paddle.
+  bool get anyFlowSensor => sensors.any((s) => s.hasFlow);
+
+  /// Every tank has a flow sensor: the pump finds the tank a fill goes to by
+  /// itself, so nothing needs selecting (pump_tanks_flow_detect).
+  bool get flowDetect => tanks.isNotEmpty && tanks.every(slotHasFlow);
+
+  /// Every tank says full: a fill has nowhere to go.
+  bool get allTanksFull => tanks.isNotEmpty && tanks.every(slotIsFull);
+
+  /// The running fill is waiting for its flow sensor to see water, and stops
+  /// if none comes in [flowPrimeSec].
+  bool get waitingForWater {
+    final active = slotAt(activeSlot);
+    return pumpOn &&
+        (flowDryRun || flowDetect) &&
+        active != null &&
+        slotHasFlow(active) &&
+        flowingTanks.isEmpty;
+  }
 
   /// Removing [sensor] now would stop the running fill's tank from reporting.
   bool sensorFeedsRunningFill(TankSensor sensor) =>
@@ -458,6 +503,9 @@ class PumpSession extends ChangeNotifier {
   bool get canStartPump {
     if (!authed || !connected) return false;
     if (pumpUpdating) return false;
+    // With a flow sensor on every tank the fill goes wherever the valve
+    // points, so only "every tank is full" stops a start.
+    if (flowDetect) return !allTanksFull;
     if (tankBound && tankOnline && tankFull) return false;
     return true;
   }
@@ -1340,6 +1388,9 @@ class PumpSession extends ChangeNotifier {
     usageSettings = s.usage;
     autoUpdate = s.autoUpdate;
     tankUpdateSec = s.tankUpdateSec;
+    flowDryRun = s.dryRunCheck;
+    flowPrimeSec = s.flowPrimeSec;
+    flowLastArrivalSec = s.flowLastArrivalSec;
     // The pump's name is the one every phone shows: take it when it differs.
     final cur = selected;
     if (s.name.isNotEmpty && cur != null && cur.name != s.name) {
@@ -1380,8 +1431,33 @@ class PumpSession extends ChangeNotifier {
         usage: usageSettings,
         autoUpdate: next.autoUpdate,
         tankUpdateSec: tankUpdateSec,
+        flowFlags: flowDryRun ? TankLinkUuids.flowDryRun : 0,
+        flowPrimeSec: flowPrimeSec,
+        flowLastArrivalSec: flowLastArrivalSec,
       ),
     );
+    notifyListeners();
+  }
+
+  /// The flow sensor checks: stop when no water arrives within [primeSec] of
+  /// a start, or when it stops arriving. The pump notifies its settings back.
+  Future<void> setFlowCheck({bool? dryRun, int? primeSec}) async {
+    final chr = _cmd;
+    if (chr == null || !authed) {
+      throw StateError('Connect to the pump first');
+    }
+    final on = dryRun ?? flowDryRun;
+    final sec = (primeSec ?? flowPrimeSec).clamp(
+      TankLinkUuids.flowPrimeMinSec,
+      TankLinkUuids.flowPrimeMaxSec,
+    );
+    await chr.write(
+      PumpSettings.encodeFlowCheck(dryRun: on, primeSec: sec),
+      withoutResponse: false,
+    );
+    flowDryRun = on;
+    flowPrimeSec = sec;
+    AppLog.i('pump', 'Flow check ${on ? 'on' : 'off'}, ${sec}s for the water');
     notifyListeners();
   }
 
@@ -1519,7 +1595,7 @@ class PumpSession extends ChangeNotifier {
 
   /// Set one sensor's float mode. The pump notifies the new tank list.
   Future<void> setSensorMode(TankSensor sensor, int mode) async {
-    final next = mode.clamp(0, TankLinkUuids.sensorModeTwo);
+    final next = mode.clamp(0, TankLinkUuids.sensorModeMax);
     final chr = _cmd;
     if (chr == null || !authed) {
       throw StateError('Connect to the pump first');
@@ -1531,6 +1607,7 @@ class PumpSession extends ChangeNotifier {
     status = switch (next) {
       TankLinkUuids.sensorModeEmpty => 'Almost-empty sensor on',
       TankLinkUuids.sensorModeTwo => 'Two tanks',
+      TankLinkUuids.sensorModeFlow => 'Flow sensor on',
       _ => 'Second float off',
     };
     notifyListeners();

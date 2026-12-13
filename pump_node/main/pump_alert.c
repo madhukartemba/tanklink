@@ -155,7 +155,9 @@ void pump_alert_raise(tl_alert_type_t type, uint8_t arg)
 {
     /* Tank full and auto-off have their own sounds (pump_control). */
     if (type == TL_ALERT_POWER_CUT || type == TL_ALERT_TANK_OFFLINE ||
-        type == TL_ALERT_SENSOR_REMOVED) {
+        type == TL_ALERT_SENSOR_REMOVED || type == TL_ALERT_NO_WATER ||
+        type == TL_ALERT_WATER_STOPPED || type == TL_ALERT_WRONG_TANK ||
+        type == TL_ALERT_WATER_OFF) {
         pump_buzz(PUMP_BUZZ_ALERT);
     } else if (type == TL_ALERT_BATTERY_LOW) {
         pump_buzz(PUMP_BUZZ_BATTERY_LOW);

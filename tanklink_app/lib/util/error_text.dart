@@ -140,8 +140,8 @@ class TankLinkErrors {
     ),
   ];
 
-  /// Start refusals that have no light code, so they are not on the
-  /// "Warnings and lights" screen.
+  /// Start refusals and flow sensor stops that have no light code, so they
+  /// are not on the "Warnings and lights" screen.
   static const pumpNotices = <WarnText>[
     WarnText(
       11,
@@ -149,6 +149,35 @@ class TankLinkErrors {
       'The tank was full when it last reported and hasn’t reported since, so '
           'schedules wait. Start from the app, or hold the pump button twice, '
           'to fill anyway.',
+    ),
+    WarnText(
+      12,
+      'No water reached the tank',
+      'The pump stopped so it doesn’t run dry: the flow sensor saw no water '
+          'in time. Check the water source, the pump’s prime and the valve. If '
+          'the water just takes longer to arrive, give it more time in Tank '
+          'sensors.',
+    ),
+    WarnText(
+      13,
+      'Water stopped arriving',
+      'The pump stopped so it doesn’t run dry: water reached the tank, then '
+          'stopped. Check the water source and the pipe.',
+    ),
+    WarnText(
+      14,
+      'Water went to another tank',
+      'A schedule or auto-fill was for one tank, but the flow sensors saw the '
+          'water go to another, so the pump stopped. Set the valve to the tank '
+          'it was for.',
+    ),
+    WarnText(
+      15,
+      'Water arriving with the pump off',
+      'A flow sensor sees water while the pump is off. If the pump had just '
+          'stopped, TankLink sent Stop again: check the motor is off. '
+          'Otherwise the motor was started at the panel, another supply is '
+          'filling the tank, or the flow sensor is stuck.',
     ),
   ];
 

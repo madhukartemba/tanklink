@@ -83,6 +83,9 @@ bool lora_link_slot_fresh(uint8_t slot);
 bool lora_link_slot_low(uint8_t slot);
 /** [slot]'s sensor is online. */
 bool lora_link_slot_online(uint8_t slot);
+/** [slot] has a flow sensor and its last reading, sent since this boot by an
+ * online sensor, says water is arriving. */
+bool lora_link_slot_flowing(uint8_t slot);
 
 /* ---- The selected tank's sensor ---- */
 bool lora_link_tank_bound(void);

@@ -73,6 +73,7 @@ First flash after the OTA partition change must be over **USB**. Later updates u
 - [x] Pump LoRa RX + tank auto-pair (app → BLE → LoRa PAIR)
 - [x] Daily fill schedules (clock set from the phone)
 - [x] Second float: almost-empty sensor or a second tank
+- [x] Flow sensor on a tank's inlet: dry-run and wrong-tank stops; with one on every tank the pump follows the water to the tank being filled
 - [x] Up to 4 tank sensors per pump (up to 8 tanks), one selected tank filled at a time
 - [x] DS3231 RTC: schedules and the tank's last-seen time survive a restart
 - [x] Tank solar: 5 V panel on VIN charges the LiPo through the XIAO charger; the app shows the battery trend

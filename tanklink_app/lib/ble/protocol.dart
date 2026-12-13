@@ -210,6 +210,9 @@ class PumpSettings {
     this.autoUpdate = false,
     this.name = '',
     this.tankUpdateSec = TankLinkUuids.tankUpdateDefaultSec,
+    this.flowFlags = TankLinkUuids.flowDryRun,
+    this.flowPrimeSec = TankLinkUuids.flowPrimeDefaultSec,
+    this.flowLastArrivalSec,
   });
 
   final int ledBrightness;
@@ -234,11 +237,24 @@ class PumpSettings {
   /// [encodeTankUpdateSec]).
   final int tankUpdateSec;
 
-  static const readLen = 50;
+  /// Flow sensor checks (read only here; written with [encodeFlowCheck]):
+  /// [TankLinkUuids.flowDryRun] = stop when no water arrives within
+  /// [flowPrimeSec] of a start, or when it stops arriving.
+  final int flowFlags;
+  final int flowPrimeSec;
+
+  /// Seconds the water took to reach a tank in the last fill that saw it
+  /// since the pump started, null if none.
+  final int? flowLastArrivalSec;
+
+  bool get dryRunCheck => flowFlags & TankLinkUuids.flowDryRun != 0;
+
+  static const readLen = 55;
 
   /// run(4) serial(5) led starter pulse_ms(2), then flow_dlpm(2) watts(2)
   /// price_centi(2) currency(4) auto_update(1) name(24, UTF-8, NUL-padded),
-  /// then tank_update_sec(2).
+  /// then tank_update_sec(2), then flow_flags(1) prime_sec(2)
+  /// last_arrival_sec(2, 0xFFFF = none).
   static PumpSettings? parse(List<int> b) {
     if (b.length < readLen) return null;
     final flow = _u16(b, 13);
@@ -255,6 +271,11 @@ class PumpSettings {
       autoUpdate: b[23] != 0,
       name: _nulTerminated(b.sublist(24, 48)),
       tankUpdateSec: _u16(b, 48),
+      flowFlags: b[50],
+      flowPrimeSec: _u16(b, 51),
+      flowLastArrivalSec: _u16(b, 53) == TankLinkUuids.flowArrivalNone
+          ? null
+          : _u16(b, 53),
       runSeconds: _u32(b, 0),
       ledBrightness: b[9].clamp(1, 100),
       starterType: b[10],
@@ -263,6 +284,17 @@ class PumpSettings {
           .toInt(),
     );
   }
+
+  /// Cmd 0xB2: the flow sensor checks.
+  static List<int> encodeFlowCheck({
+    required bool dryRun,
+    required int primeSec,
+  }) => [
+    TankLinkUuids.cmdFlowCheck,
+    dryRun ? TankLinkUuids.flowDryRun : 0,
+    primeSec & 0xff,
+    (primeSec >> 8) & 0xff,
+  ];
 
   /// Cmd 0xAF: how often every tank sensor sends an update.
   static List<int> encodeTankUpdateSec(int sec) => [
@@ -673,11 +705,18 @@ class TankSensor {
   final int index;
   final String idHex;
 
-  /// Float mode: [TankLinkUuids.sensorModeOff] / `Empty` / `Two`.
+  /// Float mode: [TankLinkUuids.sensorModeOff] / `Empty` / `Two` / `Flow`.
   final int mode;
 
   /// Last pin levels: bit 0 sensor 1, bit 1 sensor 2.
   final int rawFlags;
+
+  /// Pin 2 is a flow paddle on the tank's inlet.
+  bool get hasFlow => mode == TankLinkUuids.sensorModeFlow;
+
+  /// Its last packet says water is arriving (the paddle pulls pin 2 low).
+  /// Check it is online too.
+  bool get flowing => hasFlow && rawFlags & 0x02 == 0;
   final int batteryPct;
   final bool online;
 
@@ -726,7 +765,7 @@ class TankSensor {
         TankSensor(
           index: b[o],
           idHex: _hex(b.sublist(o + 1, o + 7)),
-          mode: b[o + 7].clamp(0, TankLinkUuids.sensorModeTwo),
+          mode: b[o + 7].clamp(0, TankLinkUuids.sensorModeMax),
           rawFlags: b[o + 8],
           batteryPct: b[o + 9].clamp(0, 100),
           online: b[o + 10] != 0,

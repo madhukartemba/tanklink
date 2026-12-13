@@ -59,6 +59,19 @@ class TankLinkUuids {
   static const alertTest = 6;
   static const alertSensorRemoved = 7;
 
+  /// Flow sensors (protocol minor 13). No water / water stopped carry the
+  /// fill arg (tank, run time); wrong tank: bits 0-2 the tank the fill was
+  /// for, bits 3-5 the tank the water went to; water with the pump off: bits
+  /// 0-2 the tank, bit 3 set when it kept coming after a stop (the pump sent
+  /// Stop again).
+  static const alertNoWater = 8;
+  static const alertWaterStopped = 9;
+  static const alertWrongTank = 10;
+  static const alertWaterOff = 11;
+
+  /// Alert types that notify unless turned off.
+  static const alertDefaultTypes = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11];
+
   /// Raise a test alert on the pump (minor 6).
   static const cmdTestAlert = 0xAD;
 
@@ -108,6 +121,12 @@ class TankLinkUuids {
   static const causeSystem = 7;
   static const causeAutoFill = 8;
   static const causeAutoFillTime = 9;
+
+  /// Flow sensors, stop only (minor 13): no water reached a tank in time,
+  /// water stopped arriving, an automatic fill's water went to another tank.
+  static const causeNoFlow = 10;
+  static const causeFlowStopped = 11;
+  static const causeWrongTank = 12;
 
   static const tokenLen = 16;
 
@@ -172,6 +191,26 @@ class TankLinkUuids {
   static const sensorModeOff = 0;
   static const sensorModeEmpty = 1;
   static const sensorModeTwo = 2;
+
+  /// Pin 2 is a flow paddle on the tank's inlet: low while water arrives
+  /// (minor 13).
+  static const sensorModeFlow = 3;
+  static const sensorModeMax = sensorModeFlow;
+
+  /// Flow sensor checks (minor 13): flags(1) prime_sec(u16). Read back at the
+  /// end of Settings.
+  static const cmdFlowCheck = 0xB2;
+  static const flowCheckLen = 3;
+  static const flowDryRun = 0x01;
+  static const flowPrimeMinSec = 20;
+  static const flowPrimeMaxSec = 900;
+  static const flowPrimeDefaultSec = 120;
+
+  /// Water may stop this long before the pump calls it stopped, and an
+  /// automatic fill's water may show at another tank this long (pump_flow.h).
+  static const flowLostSec = 20;
+  static const flowWrongTankSec = 15;
+  static const flowArrivalNone = 0xFFFF;
   static const tankNameLen = 16;
 
   /// Tank sensors one pump can pair, and tank slots (two per sensor).
@@ -211,6 +250,14 @@ class TankLinkUuids {
   /// Start refused: the selected tank was full when last heard and hasn't
   /// confirmed since. Not a light code (protocol minor 12).
   static const pumpErrTankUnconfirmed = 11;
+
+  /// Flow sensors (minor 13), no light codes: stopped because no water
+  /// reached the tank, because it stopped arriving, because an automatic
+  /// fill's water went to another tank; water arriving with the pump off.
+  static const pumpErrNoWater = 12;
+  static const pumpErrWaterStopped = 13;
+  static const pumpErrWrongTank = 14;
+  static const pumpErrWaterOff = 15;
 
   /// Cmd On's optional second byte: start although the last reading was
   /// full (protocol minor 12).

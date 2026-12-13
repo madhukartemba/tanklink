@@ -212,8 +212,9 @@ class _StatusCard extends StatelessWidget {
         scheme.error,
         'Paused',
         'The last auto-fill stopped before the tank was full (auto-off, '
-            'or stopped by hand). It carries on once the tank is full '
-            'again, or tap Resume.',
+            'no water arrived, the water went to another tank, or stopped '
+            'by hand). It carries on once the tank is full again, or tap '
+            'Resume.',
       ),
       TankLinkUuids.afStateFilling => (
         Icons.water_rounded,
@@ -393,7 +394,11 @@ class _TankRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       title: Text(name),
       subtitle: Text(
-        session.multiTank && can && t.autoFill && slot != session.activeSlot
+        session.multiTank &&
+                !session.flowDetect &&
+                can &&
+                t.autoFill &&
+                slot != session.activeSlot
             ? '$subtitle, once it is selected'
             : subtitle,
       ),

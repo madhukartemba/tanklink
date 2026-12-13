@@ -6,6 +6,7 @@ idf_component_register(
         "pump_buzz.c"
         "pump_window.c"
         "pump_autofill.c"
+        "pump_flow.c"
         "status_led.cpp"
         "pump_config.c"
         "pump_clock.c"

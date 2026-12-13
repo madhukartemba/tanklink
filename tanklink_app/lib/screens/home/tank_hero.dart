@@ -154,6 +154,8 @@ class TankHero extends StatelessWidget {
       title = 'Ready';
     }
 
+    final active = session.slotAt(session.activeSlot);
+    final flowing = active != null && session.slotFlowing(active);
     final String subtitle;
     if (offline && wasFull) {
       subtitle = 'Was full when last heard';
@@ -161,8 +163,12 @@ class TankHero extends StatelessWidget {
       subtitle = 'No recent news from the tank';
     } else if (wasFull) {
       subtitle = 'Was full before the restart. Waiting for the tank';
+    } else if (session.tankFull && session.flowDetect && session.multiTank) {
+      subtitle = 'Set the valve to another tank to fill it';
     } else if (session.tankFull) {
       subtitle = 'Pump stays off while full';
+    } else if (session.pumpOn && flowing) {
+      subtitle = 'Water arriving';
     } else if (session.tankEmpty) {
       subtitle = 'Almost empty';
     } else if (session.emptyFloatConnected) {
