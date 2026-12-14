@@ -4,7 +4,7 @@
 
 /** Tank node firmware version (LoRa packet, logs, BLE Info). */
 #define TANK_FW_MAJOR 0
-#define TANK_FW_MINOR 9
+#define TANK_FW_MINOR 10
 #define TANK_FW_PATCH 0
 #define TANK_STR_(x) #x
 #define TANK_STR(x) TANK_STR_(x)
