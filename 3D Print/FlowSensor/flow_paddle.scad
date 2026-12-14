@@ -146,6 +146,15 @@ pipe_z = v_apex - apex(pipe_od);   // where a pipe of pipe_od sits
 // the back face is tall enough for the tunnel and 3 mm over it
 back_top = tun_at(s_at_x(-clamp_len))[1] + (tun_d / 2 + 3) / cos(swing - tilt);
 
+// "MT" engraved in Frame A's outer face. That face prints on the bed.
+logo_h = 5.5;       // letter height. Smallest that prints cleanly with a 0.4 nozzle:
+                    // the slivers inside the M are about one line wide
+logo_d = 0.6;       // depth: three layers
+logo_font = "Avenir Next:style=Bold";
+// OpenSCAD's text size for a 1 mm tall capital in this font
+logo_size = logo_h * 1.016;
+logo_at = [-8, 40]; // centre (x, z): on the flat cover above the clamp
+
 // ---------- helpers ----------
 
 module xz_extrude(h) {
@@ -257,7 +266,13 @@ module frame() {
         for (x = [-9, -clamp_len + 9])
             translate([x - 4.5, -W, v_apex + 2]) cube([9, 2 * W, 3]);
         tunnel();
+        logo();
     }
+}
+
+module logo() {
+    translate([logo_at[0], -W / 2 + logo_d, logo_at[1]]) rotate([90, 0, 0]) linear_extrude(logo_d + eps)
+        text("MT", size = logo_size, font = logo_font, halign = "center", valign = "center");
 }
 
 module half_space(lo, hi) { translate([-200, lo, -200]) cube([400, hi - lo, 400]); }

@@ -54,7 +54,7 @@ All of this is calculated, not measured. Check it on the real pipe.
 
 - **PETG or ASA, black or another dark colour.** Not PLA: it softens in a sun-heated tank. A dark part lets no light through, so algae can't grow on it.
 - 0.2 mm layers, 4 walls. **No supports.**
-- **Frame A and Frame B:** 40% infill. They are the two halves of the frame, split down the middle. Each lies on its outer face as exported. The tunnel and the paddle's cavity are open grooves in the top face. The only bridges are the small ceilings over the screw-head and nut pockets. The nut pockets are 0.5 mm deeper than the nuts, so a sagging ceiling doesn't stop a nut going in.
+- **Frame A and Frame B:** 40% infill. They are the two halves of the frame, split down the middle. Each lies on its outer face as exported. The tunnel and the paddle's cavity are open grooves in the top face. The only bridges are the small ceilings over the screw-head and nut pockets. The nut pockets are 0.5 mm deeper than the nuts, so a sagging ceiling doesn't stop a nut going in. Frame A has a 5.5 mm "MT" engraved 0.6 mm into its outer face, the one on the bed. It needs the Avenir Next font (it comes with macOS) to export.
 - **Paddle: 20% infill.** It lies on its back as exported. Gravity alone swings it back, with no weights (see Flow above). The rim prints as a plain upright wall.
 
 ### The magnet goes in during the print
