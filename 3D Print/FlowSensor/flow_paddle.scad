@@ -160,24 +160,24 @@ back_top = tun_at(s_at_x(-clamp_len))[1] + (tun_d / 2 + 3) / cos(swing - tilt);
 text_x = (bolt_x + px) / 2;
 
 // "MT" engraved in Frame A's outer face. That face prints on the bed.
-logo_h = 5.5;       // letter height. Smallest that prints cleanly with a 0.4 nozzle:
-                    // the slivers inside the M are about one line wide
+logo_h = 6.5;       // letter height. Below about 5.5 the slivers inside the M are
+                    // thinner than a printed line
 logo_d = 0.6;       // depth: three layers
 logo_font = "Avenir Next:style=Bold";
 // OpenSCAD's text size for a 1 mm tall capital in this font
 logo_size = logo_h * 1.016;
-logo_at = [text_x, 40];  // centre (x, z)
+logo_at = [text_x, 39];  // centre (x, z)
 
 // The sensor's name, engraved in Frame B's outer face (also on the bed)
-name_h = 4.5;       // capital height
+name_h = 5;         // capital height
 name_size = name_h * 1.016;
-name_at = [text_x, 40];  // centre (x, z)
+name_at = [text_x, 39];  // centre (x, z)
 name_spacing = 1.2;       // letters set a little apart
-name_dot = 1.3;           // the dot between the words
-name_gap = 1.8;           // space each side of the dot
-// ink of each word at name_h, from its text origin: [left, right]
-flow_ink = [0.46, 21.16];
-v1_ink = [-0.10, 8.06];
+name_dot = 1.4;           // the dot between the words
+name_gap = 2;             // space each side of the dot
+// ink of each word, from its text origin (measured at a height of 4.5): [left, right]
+flow_ink = name_h / 4.5 * [0.46, 21.16];
+v1_ink = name_h / 4.5 * [-0.10, 8.06];
 
 // ---------- helpers ----------
 
