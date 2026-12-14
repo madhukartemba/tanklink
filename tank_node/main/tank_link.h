@@ -15,6 +15,11 @@ esp_err_t tank_link_init(void);
 /** Seconds between updates while paired: what the pump last asked for in an
  * ACK (saved), else CONFIG_TANK_HEARTBEAT_SEC. */
 uint16_t tank_link_beat_sec(void);
+
+/** RTC time (esp_rtc_get_time_us) of the last STATUS sent, answered or not;
+ * 0 before the first. Kept through deep sleep. */
+uint64_t tank_link_sent_us(void);
+
 void tank_link_deinit_radio(void);
 bool tank_link_radio_ok(void);
 /** 6-byte tank identity (WiFi STA MAC). */

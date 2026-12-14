@@ -2,9 +2,11 @@
 
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_mac.h"
 #include "esp_random.h"
 #include "esp_log.h"
+#include "esp_rtc_time.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs.h"
@@ -33,6 +35,8 @@ static uint8_t s_fault;
 static uint16_t s_beat_sec = CONFIG_TANK_HEARTBEAT_SEC;
 /* The interval in the ACK the last send got, 0 = none. */
 static uint16_t s_ack_beat;
+/* RTC time of the last STATUS sent, kept through deep sleep. */
+static RTC_DATA_ATTR uint64_t s_sent_us;
 
 static bool beat_valid(uint16_t sec)
 {
@@ -42,6 +46,11 @@ static bool beat_valid(uint16_t sec)
 uint16_t tank_link_beat_sec(void)
 {
     return s_beat_sec;
+}
+
+uint64_t tank_link_sent_us(void)
+{
+    return s_sent_us;
 }
 
 /* After an ACK: take the interval the pump asked for (saved only when it changed). */
@@ -274,6 +283,7 @@ esp_err_t tank_link_send_status(const tank_inputs_t *in, uint8_t battery_pct,
                                 bool button_event,
                                 tank_link_should_cancel_fn should_cancel, void *ctx)
 {
+    s_sent_us = esp_rtc_get_time_us();
     uint8_t buf[TANKLINK_LORA_STATUS_BEAT_LEN];
     tanklink_lora_status_t *pkt = (tanklink_lora_status_t *)buf;
     fill_status(pkt, in, battery_pct, button_event, false);

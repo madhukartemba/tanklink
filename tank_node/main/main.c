@@ -45,11 +45,19 @@
  * going with press after press. Far more than anyone presses in one go. */
 #define BUTTON_SESSION_MAX 30
 
-/* A float that flaps (waves, a loose wire) would wake the radio over and
- * over. Past this many float wakes in the window, floats sleep until the next
- * heartbeat, which still reports them. */
+/* An input that flaps (waves on a float, a fluttering flow paddle, a loose
+ * wire) would wake the radio over and over. Past FLOAT_WAKES_MAX changes in
+ * the window, the inputs stop waking the tank until the window ends: it looks
+ * at them every FLOAT_CHECK_SEC instead and sends only when they differ from
+ * what it last sent, so the pump is never more than that behind (the flow
+ * rules on the pump act after 15-20 s). FLOAT_CHECKS_MAX looks per
+ * FLOAT_CHECK_WINDOW_US (an hour of flapping) cap what that costs; past them
+ * only the heartbeat reports the inputs until that window ends. */
 #define FLOAT_WAKES_MAX 12
 #define FLOAT_WINDOW_US (10LL * 60 * 1000000)
+#define FLOAT_CHECK_SEC 10
+#define FLOAT_CHECKS_MAX 360
+#define FLOAT_CHECK_WINDOW_US (6LL * 3600 * 1000000)
 
 /* After a crash, hang or brownout the tank sleeps a heartbeat with the radio
  * off before it tries again, and each one in a row doubles that (up to 16x),
@@ -66,6 +74,9 @@ static RTC_NOINIT_ATTR trouble_t s_trouble; /* garbage after power-on: magic */
 
 static RTC_DATA_ATTR uint8_t s_float_wakes;
 static RTC_DATA_ATTR uint64_t s_float_window_start_us;
+static RTC_DATA_ATTR bool s_float_check; /* the timer that ends this sleep is a look */
+static RTC_DATA_ATTR uint16_t s_float_checks;
+static RTC_DATA_ATTR uint64_t s_float_checks_start_us;
 
 static void awake_limit_hit(void *arg)
 {
@@ -116,6 +127,29 @@ static bool floats_may_wake(void)
     const uint64_t now = esp_rtc_get_time_us();
     return now - s_float_window_start_us > (uint64_t)FLOAT_WINDOW_US ||
            s_float_wakes < FLOAT_WAKES_MAX;
+}
+
+/** Count a look at the inputs (see FLOAT_CHECKS_MAX); false when none are left. */
+static bool take_float_check(void)
+{
+    const uint64_t now = esp_rtc_get_time_us();
+    if (now - s_float_checks_start_us > (uint64_t)FLOAT_CHECK_WINDOW_US) {
+        s_float_checks_start_us = now;
+        s_float_checks = 0;
+    }
+    if (s_float_checks >= FLOAT_CHECKS_MAX) {
+        return false;
+    }
+    s_float_checks++;
+    return true;
+}
+
+/** True when a look at the inputs is also due as the heartbeat. */
+static bool heartbeat_due(void)
+{
+    const uint64_t since = esp_rtc_get_time_us() - tank_link_sent_us();
+    return since + (uint64_t)FLOAT_CHECK_SEC * 1000000 / 2 >=
+           (uint64_t)tank_link_beat_sec() * 1000000;
 }
 
 static void arm_awake_limit(void)
@@ -259,6 +293,8 @@ static void enter_deep_sleep(bool after_trouble)
     const bool paired = load_paired();
     uint32_t timer_sec;
     bool floats = false;
+    const bool was_looking = s_float_check;
+    s_float_check = false;
     if (!paired) {
         timer_sec = UNPAIRED_WAKE_SEC;
     } else {
@@ -267,9 +303,19 @@ static void enter_deep_sleep(bool after_trouble)
         timer_sec = after_trouble ? (uint32_t)CONFIG_TANK_HEARTBEAT_SEC
                                   : (uint32_t)tank_link_beat_sec();
         floats = floats_may_wake();
-        if (!floats) {
-            ESP_LOGW(TAG, "floats woke the tank %u times in 10 min: heartbeat only for now",
-                     (unsigned)s_float_wakes);
+        if (!floats && !after_trouble) {
+            if (take_float_check()) {
+                s_float_check = true;
+                if (timer_sec > FLOAT_CHECK_SEC) {
+                    timer_sec = FLOAT_CHECK_SEC;
+                }
+                if (!was_looking) {
+                    ESP_LOGW(TAG, "inputs woke the tank %u times in 10 min: looking every %us",
+                             (unsigned)s_float_wakes, (unsigned)FLOAT_CHECK_SEC);
+                }
+            } else {
+                ESP_LOGW(TAG, "inputs flapping too long: heartbeat only for now");
+            }
         }
     }
     if (after_trouble) {
@@ -523,6 +569,8 @@ void app_main(void)
 
     esp_sleep_wakeup_cause_t cause = tank_board_wakeup_cause();
     const tank_button_wake_t button_wake = tank_board_button_wake();
+    /* Set at sleep: the timer that ended it is a look at the inputs. */
+    const bool float_check = s_float_check;
     ESP_LOGI(TAG, "wakeup cause=%d paired=%d", (int)cause, (int)load_paired());
 
     tank_inputs_t in;
@@ -540,6 +588,14 @@ void app_main(void)
         }
         if (tank_link_fault() == TANK_ERR_BATTERY) {
             tank_led_show_error(TANK_ERR_BATTERY);
+        }
+    } else if (tank_board_woke_from_timer() && float_check && !heartbeat_due()) {
+        /* Inputs flapping: send only what changed since the last send. */
+        if (now_flags != last_flags && load_paired() && tank_link_radio_ok()) {
+            ESP_LOGI(TAG, "look: flags 0x%02x -> 0x%02x", last_flags, now_flags);
+            err = tank_link_send_status(&in, bat, false, NULL, NULL);
+            ESP_LOGI(TAG, "look status: %s", esp_err_to_name(err));
+            save_last_flags(now_flags);
         }
     } else if (tank_board_woke_from_timer()) {
         if (load_paired() && tank_link_radio_ok()) {
