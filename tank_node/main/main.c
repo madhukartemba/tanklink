@@ -59,6 +59,13 @@
 #define FLOAT_CHECKS_MAX 360
 #define FLOAT_CHECK_WINDOW_US (6LL * 3600 * 1000000)
 
+/* A changed input the pump didn't answer (all TX attempts) is sent again
+ * after these, inputs not waking the tank meanwhile, then left to the
+ * heartbeat. Not every wake: a pump that is off would empty the cell. */
+#define CHANGE_RETRIES 2
+#define CHANGE_RETRY1_SEC 30
+#define CHANGE_RETRY2_SEC 120
+
 /* After a crash, hang or brownout the tank sleeps a heartbeat with the radio
  * off before it tries again, and each one in a row doubles that (up to 16x),
  * so a fault that repeats can't keep it awake and empty the cell. A wake that
@@ -77,6 +84,8 @@ static RTC_DATA_ATTR uint64_t s_float_window_start_us;
 static RTC_DATA_ATTR bool s_float_check; /* the timer that ends this sleep is a look */
 static RTC_DATA_ATTR uint16_t s_float_checks;
 static RTC_DATA_ATTR uint64_t s_float_checks_start_us;
+/* Retries made of a change the pump didn't answer; 0 = none waiting. */
+static RTC_DATA_ATTR uint8_t s_change_tries;
 
 static void awake_limit_hit(void *arg)
 {
@@ -176,8 +185,11 @@ static uint8_t load_last_flags(void)
     return f;
 }
 
+/** [flags] are what the pump was last told (or all it will be told): the
+ * inputs wake the tank when they differ from them. */
 static void save_last_flags(uint8_t flags)
 {
+    s_change_tries = 0;
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_u8(h, NVS_KEY_FLAGS, flags);
@@ -217,6 +229,39 @@ static uint8_t flags_from_inputs(const tank_inputs_t *in)
         f |= TANKLINK_LORA_FLAG_SENSOR2;
     }
     return f;
+}
+
+static tank_inputs_t inputs_from_flags(uint8_t flags)
+{
+    return (tank_inputs_t){
+        .sensor1 = (flags & TANKLINK_LORA_FLAG_SENSOR1) != 0,
+        .sensor2 = (flags & TANKLINK_LORA_FLAG_SENSOR2) != 0,
+    };
+}
+
+/**
+ * Send the inputs ([flags]) on a wake the tank made itself. Answered, or no
+ * radio or pairing to send with: they are what the pump was told. A change
+ * from [last] that got no answer is not: the next sleep comes back to it
+ * (CHANGE_RETRIES), then it is given up to the heartbeat.
+ */
+static void report(const tank_inputs_t *in, uint8_t bat, uint8_t flags, uint8_t last,
+                   const char *what)
+{
+    if (!load_paired() || !tank_link_radio_ok()) {
+        save_last_flags(flags);
+        return;
+    }
+    const esp_err_t err = tank_link_send_status(in, bat, false, NULL, NULL);
+    ESP_LOGI(TAG, "%s: %s", what, esp_err_to_name(err));
+    if (err != ESP_OK && flags != last && s_change_tries < CHANGE_RETRIES) {
+        s_change_tries++;
+        return;
+    }
+    if (err != ESP_OK && flags != last) {
+        ESP_LOGW(TAG, "change still not answered: left to the heartbeat");
+    }
+    save_last_flags(flags);
 }
 
 static void hold_progress(uint8_t pct, void *ctx)
@@ -303,7 +348,18 @@ static void enter_deep_sleep(bool after_trouble)
         timer_sec = after_trouble ? (uint32_t)CONFIG_TANK_HEARTBEAT_SEC
                                   : (uint32_t)tank_link_beat_sec();
         floats = floats_may_wake();
-        if (!floats && !after_trouble) {
+        if (s_change_tries > 0 && !after_trouble) {
+            /* A change the pump didn't answer: look again soon. Inputs off
+             * meanwhile, as they already differ from what it was told. */
+            const uint32_t retry_sec =
+                s_change_tries == 1 ? CHANGE_RETRY1_SEC : CHANGE_RETRY2_SEC;
+            floats = false;
+            s_float_check = true;
+            if (timer_sec > retry_sec) {
+                timer_sec = retry_sec;
+            }
+            ESP_LOGW(TAG, "change not answered: trying again in %us", (unsigned)timer_sec);
+        } else if (!floats && !after_trouble) {
             if (take_float_check()) {
                 s_float_check = true;
                 if (timer_sec > FLOAT_CHECK_SEC) {
@@ -329,7 +385,8 @@ static void enter_deep_sleep(bool after_trouble)
     } else {
         s_trouble.count = 0;
     }
-    tank_board_prepare_deep_sleep(timer_sec, floats);
+    const tank_inputs_t sent = inputs_from_flags(load_last_flags());
+    tank_board_prepare_deep_sleep(timer_sec, floats ? &sent : NULL);
     ESP_LOGI(TAG, "entering deep sleep (%s)", paired ? "paired" : "unpaired");
     esp_deep_sleep_start();
 }
@@ -581,28 +638,21 @@ void app_main(void)
 
     if (cause == ESP_SLEEP_WAKEUP_UNDEFINED) {
         tank_led_boot();
-        if (load_paired() && tank_link_radio_ok()) {
-            err = tank_link_send_status(&in, bat, false, NULL, NULL);
-            ESP_LOGI(TAG, "boot status: %s", esp_err_to_name(err));
-            save_last_flags(now_flags);
-        }
+        report(&in, bat, now_flags, last_flags, "boot status");
         if (tank_link_fault() == TANK_ERR_BATTERY) {
             tank_led_show_error(TANK_ERR_BATTERY);
         }
     } else if (tank_board_woke_from_timer() && float_check && !heartbeat_due()) {
-        /* Inputs flapping: send only what changed since the last send. */
-        if (now_flags != last_flags && load_paired() && tank_link_radio_ok()) {
+        /* Inputs flapping, or a change to send again: only what differs from
+         * what the pump was told. */
+        if (now_flags != last_flags) {
             ESP_LOGI(TAG, "look: flags 0x%02x -> 0x%02x", last_flags, now_flags);
-            err = tank_link_send_status(&in, bat, false, NULL, NULL);
-            ESP_LOGI(TAG, "look status: %s", esp_err_to_name(err));
-            save_last_flags(now_flags);
+            report(&in, bat, now_flags, last_flags, "look status");
+        } else {
+            s_change_tries = 0; /* changed back: the pump has it right */
         }
     } else if (tank_board_woke_from_timer()) {
-        if (load_paired() && tank_link_radio_ok()) {
-            err = tank_link_send_status(&in, bat, false, NULL, NULL);
-            ESP_LOGI(TAG, "heartbeat: %s", esp_err_to_name(err));
-            save_last_flags(now_flags);
-        }
+        report(&in, bat, now_flags, last_flags, "heartbeat");
     } else if (cause == ESP_SLEEP_WAKEUP_GPIO) {
         if (button_wake == TANK_BTN_WAKE_PRESS) {
             button_session();
@@ -622,18 +672,10 @@ void app_main(void)
             if (now_flags != last_flags) {
                 ESP_LOGI(TAG, "flags 0x%02x -> 0x%02x", last_flags, now_flags);
             }
-            if (load_paired() && tank_link_radio_ok()) {
-                err = tank_link_send_status(&in, bat, false, NULL, NULL);
-                ESP_LOGI(TAG, "float status: %s", esp_err_to_name(err));
-            }
-            save_last_flags(now_flags);
+            report(&in, bat, now_flags, last_flags, "float status");
         }
     } else {
-        if (load_paired() && tank_link_radio_ok()) {
-            err = tank_link_send_status(&in, bat, false, NULL, NULL);
-            ESP_LOGI(TAG, "status: %s", esp_err_to_name(err));
-            save_last_flags(now_flags);
-        }
+        report(&in, bat, now_flags, last_flags, "status");
     }
 
 #if CONFIG_TANK_DEMO_NO_SLEEP

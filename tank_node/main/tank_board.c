@@ -143,7 +143,7 @@ bool tank_board_button_pressed(void)
     return down && !s_btn_stuck;
 }
 
-void tank_board_prepare_deep_sleep(uint32_t timer_sec, bool float_wake)
+void tank_board_prepare_deep_sleep(uint32_t timer_sec, const tank_inputs_t *sent)
 {
     /* Always pull-up. C3 deep-sleep wake is level-only, so "state change"
      * means arming the opposite of the level sampled here. IDF must not
@@ -169,18 +169,24 @@ void tank_board_prepare_deep_sleep(uint32_t timer_sec, bool float_wake)
         ESP_LOGW(TAG, "button down at sleep: waking on its release");
     }
 
-    if (float_wake) {
+    if (sent) {
+        /* The opposite of what was sent, not of the level now: a change
+         * during the send must not be taken as already told. */
         uint64_t wake_high = 0;
         uint64_t wake_low = 0;
-        if (gpio_get_level(pin_full()) == 0) {
-            wake_high |= 1ULL << pin_full();
-        } else {
+        if (sent->sensor1) {
             wake_low |= 1ULL << pin_full();
-        }
-        if (gpio_get_level(pin_empty()) == 0) {
-            wake_high |= 1ULL << pin_empty();
         } else {
+            wake_high |= 1ULL << pin_full();
+        }
+        if (sent->sensor2) {
             wake_low |= 1ULL << pin_empty();
+        } else {
+            wake_high |= 1ULL << pin_empty();
+        }
+        if ((gpio_get_level(pin_full()) != 0) != sent->sensor1 ||
+            (gpio_get_level(pin_empty()) != 0) != sent->sensor2) {
+            ESP_LOGI(TAG, "an input changed since the last send: waking at once");
         }
         arm_level(wake_high, ESP_GPIO_WAKEUP_GPIO_HIGH, "float-high");
         arm_level(wake_low, ESP_GPIO_WAKEUP_GPIO_LOW, "float-low");
@@ -193,7 +199,7 @@ void tank_board_prepare_deep_sleep(uint32_t timer_sec, bool float_wake)
     }
     ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup((uint64_t)timer_sec * 1000000ULL));
     ESP_LOGI(TAG, "sleep: timer=%us, floats %s, button %s", (unsigned)timer_sec,
-             float_wake ? "armed" : "off", s_btn_stuck ? "on release" : "armed");
+             sent ? "armed" : "off", s_btn_stuck ? "on release" : "armed");
 }
 
 esp_sleep_wakeup_cause_t tank_board_wakeup_cause(void)

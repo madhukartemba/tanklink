@@ -28,10 +28,11 @@ bool tank_board_button_pressed(void);
 
 /**
  * Configure deep-sleep wake sources: always a timer wake of [timer_sec], the
- * button unless it is down right now, and with [float_wake] a change of
- * either float (the opposite of the level sampled now).
+ * button unless it is down right now, and unless [sent] is NULL either input
+ * differing from [sent] (what the pump was last told). An input that already
+ * differs, having changed during the last send, wakes the tank at once.
  */
-void tank_board_prepare_deep_sleep(uint32_t timer_sec, bool float_wake);
+void tank_board_prepare_deep_sleep(uint32_t timer_sec, const tank_inputs_t *sent);
 
 esp_sleep_wakeup_cause_t tank_board_wakeup_cause(void);
 typedef enum {
