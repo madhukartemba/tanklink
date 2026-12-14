@@ -74,6 +74,16 @@ nut_seat = W / 2 - nut_h - nut_room;
 mouth = 0.4;        // chamfer at the pocket mouths (first layers squash in)
 split_y = 0;        // the frame prints in two halves, split here
 bolt_x = -18;
+corner_r = 3;       // the outline's corners, seen from the side
+// hose clamp / zip-tie slots, across the top of the V
+slot_w = 9;
+slot_h = 3;
+slot_r = 1;
+// Rounded edge around both outer faces. Those faces print on the bed, where
+// a true fillet would start flat in the air, so the last part of the curve
+// is a 45 degree chamfer.
+edge_r = 1.5;
+edge_step = 0.1;
 
 // Paddle (relative to the axle, at rest). It prints lying on its back
 // (+X): the lever and the blade share that face.
@@ -146,6 +156,9 @@ pipe_z = v_apex - apex(pipe_od);   // where a pipe of pipe_od sits
 // the back face is tall enough for the tunnel and 3 mm over it
 back_top = tun_at(s_at_x(-clamp_len))[1] + (tun_d / 2 + 3) / cos(swing - tilt);
 
+// Both texts are centred on the same spot: halfway between the two screws
+text_x = (bolt_x + px) / 2;
+
 // "MT" engraved in Frame A's outer face. That face prints on the bed.
 logo_h = 5.5;       // letter height. Smallest that prints cleanly with a 0.4 nozzle:
                     // the slivers inside the M are about one line wide
@@ -153,12 +166,18 @@ logo_d = 0.6;       // depth: three layers
 logo_font = "Avenir Next:style=Bold";
 // OpenSCAD's text size for a 1 mm tall capital in this font
 logo_size = logo_h * 1.016;
-logo_at = [-8, 40]; // centre (x, z): on the flat cover above the clamp
+logo_at = [text_x, 40];  // centre (x, z)
 
 // The sensor's name, engraved in Frame B's outer face (also on the bed)
 name_h = 4.5;       // capital height
 name_size = name_h * 1.016;
-name_at = [-4, 41]; // centre (x, z)
+name_at = [text_x, 40];  // centre (x, z)
+name_spacing = 1.2;       // letters set a little apart
+name_dot = 1.3;           // the dot between the words
+name_gap = 1.8;           // space each side of the dot
+// ink of each word at name_h, from its text origin: [left, right]
+flow_ink = [0.46, 21.16];
+v1_ink = [-0.10, 8.06];
 
 // ---------- helpers ----------
 
@@ -197,14 +216,19 @@ module tunnel() {
 }
 
 module frame_2d() {
-    offset(r = 2) offset(r = -2)
-    offset(r = -2) offset(r = 2) {
+    offset(r = corner_r) offset(r = -corner_r)
+    offset(r = -corner_r) offset(r = corner_r) {
         // clamp
         translate([-clamp_len, saddle_bot]) square([clamp_len, saddle_top - saddle_bot]);
         // cheeks around the axle
         hull() {
             translate([px, pz]) circle(r = 8);
             translate([-2, pz]) square([px + 10, saddle_top + 1 - pz]);
+        }
+        // the front post runs down into the axle's boss
+        hull() {
+            translate([px, pz]) circle(r = 8);
+            translate([px + T / 2, pz + 4]) square([2 * bar_r + 4, 4]);
         }
         // cover: over the lever top's path and the tunnel, the front post
         hull() {
@@ -220,7 +244,36 @@ module frame_2d() {
 module sensor_name() {
     // turned round so it reads from +Y
     translate([name_at[0], W / 2 - logo_d, name_at[1]]) rotate([90, 0, 180]) linear_extrude(logo_d + eps)
-        text("FLOW V1", size = name_size, font = logo_font, halign = "center", valign = "center");
+        name_2d();
+}
+
+// "FLOW · V1", centred as one piece
+module name_2d() {
+    flow_w = flow_ink[1] - flow_ink[0];
+    v1_w = v1_ink[1] - v1_ink[0];
+    x0 = -(flow_w + v1_w + name_dot + 2 * name_gap) / 2;
+    dot_x = x0 + flow_w + name_gap + name_dot / 2;
+    module word(str, x) translate([x, 0])
+        text(str, size = name_size, font = logo_font, spacing = name_spacing, valign = "center");
+    word("FLOW", x0 - flow_ink[0]);
+    translate([dot_x, 0]) circle(d = name_dot);
+    word("V1", dot_x + name_dot / 2 + name_gap - v1_ink[0]);
+}
+
+// how far the outline is set in, d mm in from an outer face
+function edge_inset(d) = d < edge_r * (1 - sqrt(0.5))
+    ? edge_r * (2 - sqrt(2)) - d
+    : edge_r - sqrt(edge_r * edge_r - (edge_r - d) * (edge_r - d));
+
+// the outline extruded W thick, with rounded edges
+module frame_body() {
+    n = round(edge_r / edge_step);
+    xz_extrude(W - 2 * edge_r) frame_2d();
+    // nested slabs, each reaching from its depth to the middle part
+    for (m = [0, 1]) mirror([0, m, 0]) for (i = [0 : n - 1])
+        translate([0, -W / 2 + (i * edge_step + edge_r + eps) / 2, 0])
+            xz_extrude(edge_r + eps - i * edge_step)
+                offset(r = -edge_inset((i + 0.5) * edge_step)) frame_2d();
 }
 
 // everywhere the lever can be from -2 degrees to a1
@@ -251,7 +304,7 @@ module frame() {
     difference() {
         union() {
             difference() {
-                xz_extrude(W) frame_2d();
+                frame_body();
                 xz_extrude(2 * slot_half) sweep_2d();
             }
             for (b = [rest_bar, flow_bar]) y_cyl(2 * bar_r, 2 * slot_half + 4, [px + b[0], pz + b[1]]);
@@ -273,12 +326,23 @@ module frame() {
         translate([-clamp_len - 1, 0, 0]) rotate([90, 0, 90])
             linear_extrude(clamp_len + px + 40, convexity = 2)
                 polygon([[0, v_apex], [80, v_apex - 80], [-80, v_apex - 80]]);
-        // hose clamp / zip-tie slots, 9 x 3 mm, across the top of the V
-        for (x = [-9, -clamp_len + 9])
-            translate([x - 4.5, -W, v_apex + 2]) cube([9, 2 * W, 3]);
+        for (x = [-9, -clamp_len + 9]) clamp_slot(x);
         tunnel();
         logo();
         sensor_name();
+    }
+}
+
+// a clamp slot centred on x, with the same mouth chamfer as the screw pockets
+module clamp_slot(x) {
+    module outline(grow) offset(r = slot_r + grow)
+        square([slot_w - 2 * slot_r, slot_h - 2 * slot_r], center = true);
+    translate([x, 0, v_apex + 2 + slot_h / 2]) {
+        xz_extrude(W + 2) outline(0);
+        for (m = [0, 1]) mirror([0, m, 0]) hull() {
+            translate([0, -W / 2, 0]) xz_extrude(eps) outline(mouth);
+            translate([0, -W / 2 + mouth, 0]) xz_extrude(eps) outline(0);
+        }
     }
 }
 
