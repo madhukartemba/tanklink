@@ -155,6 +155,11 @@ logo_font = "Avenir Next:style=Bold";
 logo_size = logo_h * 1.016;
 logo_at = [-8, 40]; // centre (x, z): on the flat cover above the clamp
 
+// The sensor's name, engraved in Frame B's outer face (also on the bed)
+name_h = 4.5;       // capital height
+name_size = name_h * 1.016;
+name_at = [-4, 41]; // centre (x, z)
+
 // ---------- helpers ----------
 
 module xz_extrude(h) {
@@ -212,6 +217,12 @@ module frame_2d() {
     }
 }
 
+module sensor_name() {
+    // turned round so it reads from +Y
+    translate([name_at[0], W / 2 - logo_d, name_at[1]]) rotate([90, 0, 180]) linear_extrude(logo_d + eps)
+        text("FLOW V1", size = name_size, font = logo_font, halign = "center", valign = "center");
+}
+
 // everywhere the lever can be from -2 degrees to a1
 module lever_path_2d(a1 = swing + 2) {
     a0 = -2;
@@ -267,6 +278,7 @@ module frame() {
             translate([x - 4.5, -W, v_apex + 2]) cube([9, 2 * W, 3]);
         tunnel();
         logo();
+        sensor_name();
     }
 }
 
