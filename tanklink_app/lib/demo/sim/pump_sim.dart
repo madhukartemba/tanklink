@@ -303,6 +303,10 @@ class PumpSim {
   /// Called when the pump's Wi-Fi address changes (null = no Wi-Fi).
   void Function(String? ip) onWifiChanged = (_) {};
 
+  /// The app set a sensor's float mode (the demo world rewires the pretend
+  /// tank to match).
+  void Function(Uint8List mac, int mode) onSensorMode = (_, _) {};
+
   /// The address the world gave this pump for its Wi-Fi server.
   String loopbackIp = '127.0.0.2';
 

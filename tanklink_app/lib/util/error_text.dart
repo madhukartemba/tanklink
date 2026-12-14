@@ -177,7 +177,8 @@ class TankLinkErrors {
       'A flow sensor sees water while the pump is off. If the pump had just '
           'stopped, TankLink sent Stop again: check the motor is off. '
           'Otherwise the motor was started at the panel, another supply is '
-          'filling the tank, or the flow sensor is stuck.',
+          'filling the tank, the flow sensor is stuck, or the sensor’s second '
+          'input is wired to a float, not a flow sensor.',
     ),
   ];
 

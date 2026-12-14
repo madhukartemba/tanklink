@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ble/pump_session.dart';
@@ -21,7 +24,7 @@ class TankHero extends StatelessWidget {
     if (!ready) {
       return _HeroFrame(
         accent: scheme.outline,
-        child: Column(
+        builder: (_, _) => Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.sensors_off_outlined, size: 48, color: scheme.outline),
@@ -48,7 +51,7 @@ class TankHero extends StatelessWidget {
     if (session.tankPairing) {
       return _HeroFrame(
         accent: scheme.tertiary,
-        child: Column(
+        builder: (_, _) => Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
@@ -84,7 +87,7 @@ class TankHero extends StatelessWidget {
     if (!session.tankBound) {
       return _HeroFrame(
         accent: scheme.primary,
-        child: Column(
+        builder: (_, _) => Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.water_drop_outlined, size: 56, color: scheme.primary),
@@ -206,155 +209,160 @@ class TankHero extends StatelessWidget {
 
     return _HeroFrame(
       accent: accent,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final h = constraints.maxHeight;
-          final tight = h < 420;
-          final veryTight = h < 340;
-          final gap = veryTight ? 6.0 : (tight ? 10.0 : 20.0);
-          final titleStyle = (veryTight ? text.titleLarge : text.displaySmall)
-              ?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -1.0,
-                color: accent,
-              );
+      builder: (context, h) {
+        final tight = h < 420;
+        final veryTight = h < 340;
+        final gap = veryTight ? 6.0 : (tight ? 10.0 : 20.0);
+        final titleStyle = (veryTight ? text.titleLarge : text.displaySmall)
+            ?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1.0,
+              color: accent,
+            );
 
-          return Column(
-            children: [
-              Spacer(flex: veryTight ? 1 : 2),
-              Flexible(
-                flex: veryTight ? 2 : 3,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: ExcludeSemantics(
-                    child: _LevelGlyph(
-                      accent: accent,
-                      full: session.tankFull && !offline,
-                      empty: session.tankEmpty && !offline,
-                      offline: offline,
-                      size: veryTight ? 88 : 120,
-                    ),
+        return Column(
+          children: [
+            Spacer(flex: veryTight ? 1 : 2),
+            // Gets only the room the text leaves, down to nothing.
+            Flexible(
+              flex: veryTight ? 2 : 3,
+              child: _NoIntrinsicHeight(
+                // Too small to read as a picture: leave it out.
+                child: LayoutBuilder(
+                  builder: (context, box) => box.maxHeight < 56
+                      ? const SizedBox.shrink()
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ExcludeSemantics(
+                            child: _LevelGlyph(
+                              accent: accent,
+                              full: session.tankFull && !offline,
+                              empty: session.tankEmpty && !offline,
+                              offline: offline,
+                              size: veryTight ? 88 : 120,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            SizedBox(height: gap),
+            if (session.multiTank)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  session.activeTankName,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              SizedBox(height: gap),
-              if (session.multiTank)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+            // Announced when it changes (the tank fills, goes offline).
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                title,
+                style: titleStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            SizedBox(height: veryTight ? 2 : 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+                fontSize: veryTight ? 14 : null,
+              ),
+            ),
+            if (session.canAutoFill(session.activeSlot) &&
+                session.autoFill != null) ...[
+              SizedBox(height: veryTight ? 6 : 12),
+              _AutoFillChip(session: session),
+            ],
+            Spacer(flex: veryTight ? 1 : 2),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _MetricTile(
+                    icon: Icons.signal_cellular_alt_rounded,
+                    label: 'Signal',
+                    value: offline ? 'Offline' : session.tankSignalLabel,
+                    detail: offline || rssi == null ? null : '$rssi dBm',
+                    progress: offline ? 0 : session.tankSignalQuality,
+                    accent: offline ? scheme.error : accent,
+                    compact: tight,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _MetricTile(
+                    icon: Icons.battery_std_rounded,
+                    label: 'Battery',
+                    value: batValue,
+                    detail: batDetail,
+                    progress: offline || batMissing
+                        ? 0
+                        : (batPct / 100).clamp(0.0, 1.0),
+                    accent: batAccent,
+                    compact: tight,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: tight ? 8 : 14),
+            Row(
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
                   child: Text(
-                    session.activeTankName,
-                    textAlign: TextAlign.center,
+                    'Last seen ${session.tankAgeLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
-              // Announced when it changes (the tank fills, goes offline).
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  title,
-                  style: titleStyle,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              SizedBox(height: veryTight ? 2 : 6),
+              ],
+            ),
+            if (offline || lowBat || batMissing || solarBehind) ...[
+              SizedBox(height: tight ? 6 : 12),
               Text(
-                subtitle,
+                offline
+                    ? 'Check tank power, antenna, and range.'
+                    : batMissing
+                    ? 'Battery reading missing — check the tank ADC wiring.'
+                    : lowBat
+                    ? 'Tank battery is low. Check the solar panel gets sun and is clean.'
+                    : 'Solar isn’t keeping up. Check the panel gets sun and is clean.',
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: text.titleMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                  fontSize: veryTight ? 14 : null,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.error,
+                  height: 1.35,
+                  fontSize: veryTight ? 12.5 : null,
                 ),
               ),
-              if (session.canAutoFill(session.activeSlot) &&
-                  session.autoFill != null) ...[
-                SizedBox(height: veryTight ? 6 : 12),
-                _AutoFillChip(session: session),
-              ],
-              Spacer(flex: veryTight ? 1 : 2),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _MetricTile(
-                      icon: Icons.signal_cellular_alt_rounded,
-                      label: 'Signal',
-                      value: offline ? 'Offline' : session.tankSignalLabel,
-                      detail: offline || rssi == null ? null : '$rssi dBm',
-                      progress: offline ? 0 : session.tankSignalQuality,
-                      accent: offline ? scheme.error : accent,
-                      compact: tight,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _MetricTile(
-                      icon: Icons.battery_std_rounded,
-                      label: 'Battery',
-                      value: batValue,
-                      detail: batDetail,
-                      progress: offline || batMissing
-                          ? 0
-                          : (batPct / 100).clamp(0.0, 1.0),
-                      accent: batAccent,
-                      compact: tight,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: tight ? 8 : 14),
-              Row(
-                children: [
-                  Icon(
-                    Icons.schedule_rounded,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Last seen ${session.tankAgeLabel}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (offline || lowBat || batMissing || solarBehind) ...[
-                SizedBox(height: tight ? 6 : 12),
-                Text(
-                  offline
-                      ? 'Check tank power, antenna, and range.'
-                      : batMissing
-                      ? 'Battery reading missing — check the tank ADC wiring.'
-                      : lowBat
-                      ? 'Tank battery is low. Check the solar panel gets sun and is clean.'
-                      : 'Solar isn’t keeping up. Check the panel gets sun and is clean.',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyMedium?.copyWith(
-                    color: scheme.error,
-                    height: 1.35,
-                    fontSize: veryTight ? 12.5 : null,
-                  ),
-                ),
-              ],
-              Spacer(flex: 1),
             ],
-          );
-        },
-      ),
+            Spacer(flex: 1),
+          ],
+        );
+      },
     );
   }
 }
@@ -532,10 +540,13 @@ class _MetricTile extends StatelessWidget {
   }
 }
 
+/// The card behind every state of the tank area. [builder] gets the height
+/// there is and returns a column; one taller than that (big text, many
+/// notices) scrolls inside the card instead of spilling onto the controls.
 class _HeroFrame extends StatelessWidget {
-  const _HeroFrame({required this.child, required this.accent});
+  const _HeroFrame({required this.builder, required this.accent});
 
-  final Widget child;
+  final Widget Function(BuildContext context, double height) builder;
   final Color accent;
 
   @override
@@ -544,7 +555,7 @@ class _HeroFrame extends StatelessWidget {
     return Container(
       width: double.infinity,
       height: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+      padding: const EdgeInsets.symmetric(horizontal: 22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         gradient: LinearGradient(
@@ -558,7 +569,103 @@ class _HeroFrame extends StatelessWidget {
           stops: const [0.0, 0.45, 1.0],
         ),
       ),
+      // Too little room: the card scrolls, and fades where there's more.
+      child: _EdgeFade(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final h = max(0.0, box.maxHeight - 2 * _pad);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: _pad),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: h),
+                child: IntrinsicHeight(child: builder(context, h)),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  static const _pad = 16.0;
+}
+
+/// Fades the top or bottom of the scroll view under it while there's more
+/// to scroll that way.
+class _EdgeFade extends StatefulWidget {
+  const _EdgeFade({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_EdgeFade> createState() => _EdgeFadeState();
+}
+
+class _EdgeFadeState extends State<_EdgeFade> {
+  static const _fade = 24.0;
+  var _top = false;
+  var _bottom = false;
+
+  bool _onMetrics(ScrollMetrics m) {
+    final top = m.extentBefore > 0;
+    final bottom = m.extentAfter > 0;
+    if (top != _top || bottom != _bottom) {
+      setState(() {
+        _top = top;
+        _bottom = bottom;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
+        child: widget.child,
+      ),
+    );
+    if (!_top && !_bottom) return child;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        final f = rect.height <= 0 ? 0.0 : min(0.5, _fade / rect.height);
+        const clear = Color(0x00000000);
+        const solid = Color(0xFF000000);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_top ? clear : solid, solid, solid, _bottom ? clear : solid],
+          stops: [0, f, 1 - f, 1],
+        ).createShader(rect);
+      },
       child: child,
     );
   }
+}
+
+/// Lays its child out as usual but reports no height of its own to
+/// [IntrinsicHeight], so the level picture only gets the room left over.
+class _NoIntrinsicHeight extends SingleChildRenderObjectWidget {
+  const _NoIntrinsicHeight({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderNoIntrinsicHeight();
+}
+
+class _RenderNoIntrinsicHeight extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicHeight(double width) => 0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => 0;
+
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => 0;
 }

@@ -660,6 +660,7 @@ extension PumpApi on PumpSim {
           n.mode = mode;
           _normalize();
           _save();
+          onSensorMode(n.mac, mode);
         }
         _notifyTankChange();
         notify(Chr.sched);

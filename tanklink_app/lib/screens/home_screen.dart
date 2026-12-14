@@ -1,11 +1,11 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../alerts/alerts_prompt.dart';
 import '../ble/pump_session.dart';
-import '../ble/tanklink_uuids.dart';
 import '../link/pump_link.dart';
 import '../update/app_self_update.dart';
 import '../update/home_update_banner.dart';
@@ -17,6 +17,7 @@ import 'pump_list_screen.dart';
 import 'pump_settings_sheet.dart';
 import 'home/tank_hero.dart';
 import 'home/home_banners.dart';
+import 'home/home_notices.dart';
 import 'home/pump_controls.dart';
 import 'home/home_header.dart';
 
@@ -28,6 +29,20 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  /// The least height the tank card gets when notices pile up.
+  static const _minHero = 260.0;
+
+  /// What the home screen has to tell the user about the selected pump.
+  static List<HomeNotice> _notices(BuildContext context) {
+    final session = context.watch<PumpSession>();
+    return homeNotices(
+      context,
+      session,
+      ready: session.ready,
+      linked: session.authed && session.connected,
+    );
+  }
+
   /// Looks for updates every [updateCheckInterval] while the app is in the
   /// foreground, so an app left open for days still finds new releases.
   Timer? _updateTimer;
@@ -264,67 +279,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (ready && session.pumpNotice != null) ...[
-                          PumpNoticeBanner(
-                            text: session.pumpNotice!,
-                            onDismiss: session.dismissNotice,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (linked && session.pumpUpdatingElsewhere) ...[
-                          PumpUpdatingBanner(
-                            session: session,
-                            total: session.wifiStatus?.availableSize ?? 0,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (session.connectFailed &&
-                            !session.connecting &&
-                            !session.connected) ...[
-                          ConnectFailedBanner(session: session),
-                          const SizedBox(height: 8),
-                        ],
-                        if (linked && session.protocolMismatch) ...[
-                          ProtocolMismatchBanner(session: session),
-                          const SizedBox(height: 8),
-                        ],
-                        if (ready &&
-                            session.settingsLoaded &&
-                            session.starterType ==
-                                TankLinkUuids.starterNone) ...[
-                          const StarterSetupBanner(),
-                          const SizedBox(height: 8),
-                        ],
-                        if (ready && session.fillInterruption != null) ...[
-                          FillInterruptedBanner(
-                            event: session.fillInterruption!,
-                            onDismiss: session.dismissFillInterruption,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (ready &&
-                            session.clockLostPower &&
-                            !session.clockLostDismissed) ...[
-                          ClockBatteryBanner(
-                            onDismiss: session.dismissClockLost,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (ready && session.pumpErrorTitle != null) ...[
-                          PumpErrorBanner(session: session),
-                          const SizedBox(height: 8),
-                        ],
-                        if (ready && session.tankFaultTitle != null) ...[
-                          TankFaultBanner(session: session),
-                          const SizedBox(height: 8),
-                        ],
-                        Expanded(
-                          child: TankHero(session: session, ready: ready),
-                        ),
-                      ],
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        // Notices get as many cards as fit their share,
+                        // so the tank card keeps at least _minHero (or most
+                        // of a short screen).
+                        final h = box.maxHeight;
+                        final noticesMax = max(h * 0.35, h - _minHero);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: noticesMax,
+                              ),
+                              child: HomeNoticeList(source: _notices),
+                            ),
+                            Expanded(
+                              child: TankHero(session: session, ready: ready),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),

@@ -1072,7 +1072,7 @@ class PumpSession extends ChangeNotifier {
 
   /// A message about something that just happened at the pump, shown on the
   /// home screen until dismissed (null = none).
-  String? pumpNotice;
+  ({String title, String detail})? pumpNotice;
 
   /// The newest alert number already looked at in this session. The first log
   /// read after connecting only sets it: those alerts are old news.
@@ -1092,10 +1092,14 @@ class PumpSession extends ChangeNotifier {
       if (ahead < 1 || ahead > 127) continue;
       if (a.type == TankLinkUuids.alertSensorRemoved) {
         final short = _sensorShortIds[a.arg & 3];
-        pumpNotice =
-            '${short == null ? 'A tank sensor' : 'Tank sensor $short'} was '
-            'removed. Its tank went into pairing mode, so the pump dropped it. '
-            'Pair it again if this wasn’t you.';
+        pumpNotice = (
+          title:
+              '${short == null ? 'A tank sensor' : 'Tank sensor $short'} '
+              'was removed',
+          detail:
+              'Its tank went into pairing mode, so the pump dropped it. '
+              'Pair it again if this wasn’t you.',
+        );
         notifyListeners();
       }
     }

@@ -89,6 +89,20 @@ class DemoWorld extends ChangeNotifier {
     p.onChanged = changed;
     p.onRestarted = (_) => changed();
     p.onWifiChanged = (ip) => unawaited(_setServer(p, ip));
+    p.onSensorMode = (mac, mode) {
+      // Someone trying a float mode in the app has that wired at the tank.
+      // The DEMO tab can still wire it otherwise.
+      final t = tanks.where((t) => sameBytes(t.id, mac)).firstOrNull;
+      if (t == null) return;
+      t.pin2 = switch (mode) {
+        TankLinkUuids.sensorModeEmpty => Pin2.emptyFloat,
+        TankLinkUuids.sensorModeTwo => Pin2.secondTank,
+        TankLinkUuids.sensorModeFlow => Pin2.flow,
+        _ => Pin2.none,
+      };
+      if (t.updateFloats() && t.key != null) t.nextSend = DateTime.now();
+      changed();
+    };
   }
 
   Future<void> _setServer(PumpSim p, String? ip) async {
