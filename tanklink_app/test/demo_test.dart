@@ -386,7 +386,11 @@ void main() {
 
     // Home is on Wi-Fi once it has joined.
     await Future<void>.delayed(const Duration(milliseconds: 3500));
-    await session.selectPump(session.pumps.first);
+    final switching = session.selectPump(session.pumps.first);
+    // Home has something to show before the old link is even dropped.
+    expect(session.connecting, isTrue);
+    expect(session.selected!.name, 'Home');
+    await switching;
     expect(session.authed, isTrue, reason: session.status);
     expect(session.link, LinkKind.wifi);
     expect(session.selected!.name, 'Home');

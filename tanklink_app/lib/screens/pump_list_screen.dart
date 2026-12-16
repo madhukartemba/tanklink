@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -120,10 +122,12 @@ class PumpListScreen extends StatelessWidget {
                           ),
                       ],
                     ),
-                    onTap: () async {
+                    // Close at once: home shows the switch loading. Waiting
+                    // here looked stuck, and a Back press then left the app.
+                    onTap: () {
                       Haptics.play(Haptic.select);
-                      await session.selectPump(p);
-                      if (context.mounted) popSelf(context);
+                      popSelf(context);
+                      unawaited(session.selectPump(p));
                     },
                     onLongPress: () {
                       Haptics.play(Haptic.longPress);

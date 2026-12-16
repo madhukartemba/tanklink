@@ -639,13 +639,22 @@ class PumpSession extends ChangeNotifier {
     if (selectedRemoteId == pump.remoteId && (connected || connecting)) {
       return;
     }
-    await _connects.cancel();
-    await disconnect();
-    authRejected = false;
+    final stopped = _connects.cancel();
+    // Show the switch before the old link is dropped, which takes a moment.
     selectedRemoteId = pump.remoteId;
-    await _persistAll();
+    connected = false;
+    authed = false;
+    authRejected = false;
+    connecting = true;
+    connectFailed = false;
+    status = 'Switching to ${pump.name}…';
     notifyListeners();
-    await connectSelected();
+    await stopped;
+    await disconnect();
+    // Started with no wait after disconnect, so home never flashes "Connect".
+    final connect = connectSelected();
+    await _persistAll();
+    await connect;
   }
 
   /// The name is stored on the pump, so every phone shows the same one. Only
